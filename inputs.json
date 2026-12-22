@@ -1,0 +1,34 @@
+{
+  "files": {
+    "fforce.exe": {
+      "origin": "Steam 版",
+      "sha256": "3b760914cf24ff93e3a0f19149ff044d12164cea64a96fffde5cbd0f4b9b6d2f"
+    },
+    "Data/art.ff": {
+      "origin": "Steam 版",
+      "sha256": "62bbc0da8ed9bf4373f6fbfab51a026c7fbc5462f05d9075eb340a31aa9c79c6"
+    },
+    "Data/Lang/English/strings.dat": {
+      "origin": "Steam 版",
+      "sha256": "0f9b75bcfa8715fe680e1900133e48e7675e0f9604f42c8e1d191d9b95c822b0"
+    },
+    "Data/Lang/English/captions.dat": {
+      "origin": "Steam 版",
+      "sha256": "486c7b1f34efdf8918af4d368ee405fde9c87cbed37fc77b34acf0cec458b773"
+    },
+    "Data/Lang/English/speech.dat": {
+      "origin": "Steam 版",
+      "sha256": "e8812428420cd53519a9af3440a8ddde59eaf1be7da0c3e55bc79530b6136994"
+    },
+    "freedom_force_mouse_fix.zip": {
+      "origin": "Steam 讨论帖里的鼠标修复",
+      "url": "https://bold-sunset-b561.fgsfds-3dd.workers.dev/superheater/freedom_force_mouse_fix.zip",
+      "sha256": "01b6337062efc6d900de1c58df579415bcca0b26987d64cd077c8fe0eac248de"
+    },
+    "freedom_force_widescreen.zip": {
+      "origin": "Steam 讨论帖里的宽屏修复",
+      "url": "https://bold-sunset-b561.fgsfds-3dd.workers.dev/superheater/freedom_force_widescreen.zip",
+      "sha256": "62fb277979d41fe416640f9da8b03f2b8d413f3bca89b918ab4e53e4bc8728f5"
+    }
+  }
+}
