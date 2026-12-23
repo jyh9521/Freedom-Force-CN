@@ -1,0 +1,49 @@
+"""Run the game's own language, layout and drawing code with the finished plug-in, without starting the game.
+
+usage: test_engine.py --exe FFORCE_EXE [--game GAME_DIR]
+
+--exe is the unwrapped executable of the mouse fix. The game folder is only read; the files are put
+together in build/engine.
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import catalog  # noqa: E402
+import text  # noqa: E402
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--exe", type=Path, required=True)
+    p.add_argument("--game", type=Path, default=catalog.GAME)
+    a = p.parse_args()
+    folder = ROOT / "build" / "engine"
+    if folder.exists():
+        shutil.rmtree(folder)
+    shutil.copytree(ROOT / "build/package/Data/Lang", folder / "Data/Lang")
+    shutil.copytree(a.game / "Data/Lang/English", folder / "Data/Lang/English")
+    shutil.copy(a.game / "Data/Lang/English/speech.dat", folder / "Data/Lang/Chinese/speech.dat")
+    shutil.copy(a.game / "Data/lang.ff", folder / "Data/lang.ff")
+    lines = []
+    for name in catalog.NAMES:
+        data = json.loads((catalog.LOCALE / (name + ".json")).read_text(encoding="utf-8"))
+        for e in data["strings"]:
+            if e["disposition"] == "translated":
+                lines.append(name[0].encode() + e["id"].encode() + b"\t" + text.encode(e["target"]))
+    (ROOT / "build/texts.txt").write_bytes(b"\n".join(lines))
+    run = subprocess.run([str(ROOT / "build/bin/engine_host.exe"), str(a.exe), str(a.game), str(ROOT / "build/bin/dinput.dll"),
+                          str(ROOT / "build/texts.txt"), str(ROOT / "build/quads.bin"), str(folder)],
+                         stdout=subprocess.PIPE, timeout=300)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    print(run.stdout.decode("gb2312", "replace").replace("\r\n", "\n"))
+    return run.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

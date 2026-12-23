@@ -1,0 +1,8 @@
+LIBRARY dinput
+EXPORTS
+    DirectInputCreateA = _ProxyCreateA@16 @1
+    DirectInputCreateEx = _ProxyCreateEx@20 @2
+    DirectInputCreateW = _ProxyCreateW@16 @3
+    DllCanUnloadNow = _ProxyCanUnloadNow@0 PRIVATE
+    DllGetClassObject = _ProxyGetClassObject@12 PRIVATE
+    FfcnApply = _FfcnApply@0 @100
