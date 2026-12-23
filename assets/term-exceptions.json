@@ -107,5 +107,10 @@
  "strings:law_desc2_01:team": "句中已用“带队”“队里”“大家”等说法",
  "strings:liberty_lad_desc2_01:team": "句中已用“带队”“队里”“大家”等说法",
  "strings:order_desc2_01:team": "句中已用“带队”“队里”“大家”等说法",
- "strings:the_ant_desc2_01:team": "句中已用“带队”“队里”“大家”等说法"
+ "strings:the_ant_desc2_01:team": "句中已用“带队”“队里”“大家”等说法",
+ "strings:ori_ed_20a:Estela": "只出现在方括号里的舞台提示中，不显示",
+ "strings:ori_mm_11:O'Connor": "只出现在方括号里的舞台提示中，不显示",
+ "strings:ori_lw_06:Pinstripe": "只出现在方括号里的舞台提示中，不显示",
+ "strings:ori_lw_28:thug": "只出现在方括号里的舞台提示中，不显示",
+ "strings:ori_lw_31:thug": "只出现在方括号里的舞台提示中，不显示"
 }

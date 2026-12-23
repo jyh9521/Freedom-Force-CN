@@ -2,10 +2,12 @@
 
 usage: build_installer.py --version TEXT --fix FIX_ZIP [--game GAME_DIR]
 
-Needs build/package from build_font.py, build_text.py and build_images.py, build/bin/dinput.dll from
-build_plugin.ps1 and the MSVC x86 build tools. FIX_ZIP is freedom_force_mouse_fix.zip; only its open source
-d3d8.dll goes into the installer. With --game the finished package is also installed into a temporary
-folder that holds copies of the few files the installer looks at.
+Needs build/package from build_font.py, build_text.py, build_subtitles.py and build_images.py, build/pictures
+from redraw.py, build/bin/dinput.dll from build_plugin.ps1 and the MSVC x86 build tools. FIX_ZIP is
+freedom_force_mouse_fix.zip; only its open source d3d8.dll goes into the installer. Of the pictures from
+redraw.py the installer holds the difference to the game's own ones, which are read from the game when it is
+installed. The finished package is also installed into a temporary folder that holds copies of
+the files the installer reads.
 """
 import argparse
 import hashlib
@@ -17,14 +19,17 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
+import catalog
 import fonts
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "src/installer"
 WORK = ROOT / "build/installer"
 PACKAGE = ROOT / "build/package"
+PICTURES = ROOT / "build/pictures"
 VSWHERE = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft Visual Studio/Installer/vswhere.exe"
 
 
@@ -62,16 +67,41 @@ def environment():
     return 'set "PATH=%s;%%PATH%%"\ncall "%s\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul || exit /b 1' % (VSWHERE.parent, vs)
 
 
-def payload(version, original, fixed, files, name):
-    """Write NAME.cab and NAME.txt. `files` maps paths in the game folder to local files."""
-    cabinet({"f%03d" % i: path for i, path in enumerate(files.values())}, WORK / (name + ".cab"))
-    lines = [version, original, fixed] + ["%s %s" % (sha(path.read_bytes()), target.replace("/", "\\")) for target, path in files.items()]
+def difference(new, old):
+    """XOR of both, as long as `new`."""
+    a = np.frombuffer(new, "uint8").copy()
+    b = np.frombuffer(old, "uint8")[:len(a)]
+    a[:len(b)] ^= b
+    return a.tobytes()
+
+
+def payload(version, original, fixed, files, pictures, game, name):
+    """Write NAME.cab and NAME.txt. `files` maps paths in the game folder to local files, `pictures` those
+    of redrawn pictures to (archive, local file)."""
+    lines = [version, original, fixed]
+    parts = []
+    for target, path in files.items():
+        lines.append("%s %s" % (sha(path.read_bytes()), target.replace("/", "\\")))
+        parts.append(path)
+    changes = WORK / (name + "-changes")
+    changes.mkdir(exist_ok=True)
+    archives = {}
+    for i, (target, (archive, path)) in enumerate(pictures.items()):
+        if archive not in archives:
+            archives[archive] = zipfile.ZipFile(game / "Data" / archive)
+        new = path.read_bytes()
+        lines.append("%s@%s %s" % (sha(new), archive, target.replace("/", "\\")))
+        parts.append(changes / str(i))
+        parts[-1].write_bytes(difference(new, archives[archive].read(target.removeprefix("Data/"))))
+    for archive in archives.values():
+        archive.close()
+    cabinet({"f%03d" % i: path for i, path in enumerate(parts)}, WORK / (name + ".cab"))
     (WORK / (name + ".txt")).write_bytes("".join(line + "\n" for line in lines).encode("ascii"))
 
 
 def compile_all():
     flags = "/nologo /std:c++17 /W4 /WX /O2 /MT /EHsc /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601"
-    libs = "user32.lib gdi32.lib advapi32.lib ole32.lib shell32.lib setupapi.lib bcrypt.lib winhttp.lib"
+    libs = "user32.lib gdi32.lib advapi32.lib ole32.lib shell32.lib setupapi.lib bcrypt.lib"
     script = WORK / "build.cmd"
     script.write_text("\n".join((
         "@echo off", environment(), "rc /nologo installer.rc || exit /b 1",
@@ -94,32 +124,34 @@ def small_test():
     for i, (name, data) in enumerate(contents.items()):
         files[name] = folder / str(i)
         files[name].write_bytes(data)
-    payload("2", sha(b"original program"), sha(fixed), files, "small")
-    with zipfile.ZipFile(folder / "fix.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("fforce.exe", fixed)
+    old, new = b"old picture " * 3000, b"new and longer picture " * 3000
+    (folder / "Data").mkdir(exist_ok=True)
+    with zipfile.ZipFile(folder / "Data/art.ff", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("art/other/sign.tga", b"another picture of the same name")
+        z.writestr("Art/library/sign.tga", old)
         z.writestr("stored.txt", b"stored", zipfile.ZIP_STORED)
+    (folder / "sign.tga").write_bytes(new)
+    payload("2", sha(b"original program"), sha(fixed), files, {"Data/Art/library/sign.tga": ("art.ff", folder / "sign.tga")}, folder, "small")
     with tempfile.TemporaryDirectory() as game:
-        subprocess.run([str(WORK / "package_files_test.exe"), game, str(WORK / "small.cab"), str(WORK / "small.txt"), str(folder / "fix.zip")], check=True)
+        subprocess.run([str(WORK / "package_files_test.exe"), game, str(WORK / "small.cab"), str(WORK / "small.txt"), str(folder / "Data/art.ff")], check=True)
 
 
-def whole_test(game, fix):
+def whole_test(game):
     """Install and remove the finished package beside copies of the game's own files."""
     with tempfile.TemporaryDirectory() as folder:
-        for name in ("fforce.exe", "Data/Lang/English/speech.dat", "Data/art.ff"):
+        for name in ("fforce.exe", "Data/Lang/English/speech.dat", "Data/art.ff", "Data/cutscenes.ff"):
             target = Path(folder) / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            if name.endswith(".ff"):
-                target.write_bytes(b"-")
-            else:
-                shutil.copyfile(game / (name + ".original") if (game / (name + ".original")).exists() else game / name, target)
-        subprocess.run([str(WORK / "package_whole_test.exe"), folder, str(WORK / "payload.cab"), str(WORK / "payload.txt"), str(fix)], check=True)
+            kept = game / (name + ".original")
+            shutil.copyfile(kept if kept.exists() else game / name, target)
+        subprocess.run([str(WORK / "package_whole_test.exe"), folder, str(WORK / "payload.cab"), str(WORK / "payload.txt")], check=True)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--version", required=True)
     p.add_argument("--fix", type=Path, required=True)
-    p.add_argument("--game", type=Path)
+    p.add_argument("--game", type=Path, default=catalog.GAME)
     a = p.parse_args()
     inputs = json.loads((ROOT / "inputs.json").read_text(encoding="utf-8"))["files"]
     if sha(a.fix.read_bytes()) != inputs["freedom_force_mouse_fix.zip"]["sha256"]:
@@ -136,18 +168,25 @@ def main():
     for path in sorted(PACKAGE.rglob("*")):
         if path.is_file():
             files[path.relative_to(PACKAGE).as_posix()] = path
+    pictures = {}
+    for entry in json.loads((catalog.LOCALE / "images.json").read_text(encoding="utf-8"))["pictures"]:
+        for texture in sorted(t for row in entry["textures"] + [entry.get("copies", [])] for t in row):
+            archive, name = texture.split(":", 1)
+            pictures["Data/" + name] = archive + ".ff", PICTURES / archive / name
+    twice = {n.lower() for n in files} & {n.lower() for n in pictures}
+    if twice:
+        raise SystemExit("build_installer: drawn twice: %s" % sorted(twice))
     for f in SOURCE.iterdir():
         shutil.copy2(f, WORK / f.name)
     icon(WORK / "app.ico")
-    payload(a.version, inputs["fforce.exe"]["sha256"], fixed, files, "payload")
+    payload(a.version, inputs["fforce.exe"]["sha256"], fixed, files, pictures, a.game, "payload")
     compile_all()
     small_test()
-    if a.game:
-        whole_test(a.game, a.fix)
+    whole_test(a.game)
     target = ROOT / "dist" / ("FreedomForce-zh-CN-%s.exe" % a.version)
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(WORK / "installer.exe", target)
-    print("%s, %d files, %d bytes, sha256 %s" % (target.name, len(files), target.stat().st_size, sha(target.read_bytes())))
+    print("%s, %d files, %d bytes, sha256 %s" % (target.name, len(files) + len(pictures), target.stat().st_size, sha(target.read_bytes())))
 
 
 if __name__ == "__main__":

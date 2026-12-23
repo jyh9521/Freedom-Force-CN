@@ -13,10 +13,12 @@ using std::wstring;
 namespace {
 
 const wchar_t kExe[] = L"fforce.exe";
-const wchar_t kExeKept[] = L"fforce.exe.original";
+const wchar_t kExeKept[] = L"fforce.exe.original";  // versions up to 0.1.1 replaced the program
 // Version, then one line for each file: SHA-256, "+" (written by the installer) or "=" (was there before), path.
 const wchar_t kRecord[] = L"FreedomForce_zh-CN.install";
 const wchar_t kSettings[] = L"ffcn.ini";  // may be edited by the player
+// The settings as versions up to 0.1.1 wrote them.
+const char kFirstSettings[] = "f2847ec077ea4b2ca6d2c6c84d8acb2a93ee56879e4feb89e59d10530043dc81";
 // The recordings stay English, so their list is a copy of the English one.
 const wchar_t kSpeechFrom[] = L"Data\\Lang\\English\\speech.dat";
 const wchar_t kSpeech[] = L"Data\\Lang\\Chinese\\speech.dat";
@@ -139,6 +141,30 @@ wstring registry(HKEY root, const wchar_t* key, const wchar_t* value) {
     DWORD size = sizeof b;
     if (RegGetValueW(root, key, value, RRF_RT_REG_SZ, nullptr, b, &size)) return {};
     return b;
+}
+
+// Turns the unpacked differences into pictures with the help of the game's own archives.
+wstring redraw(const wstring& root, const Payload& payload) {
+    wstring open;
+    vector<unsigned char> archive;
+    for (const PayloadFile& f : payload.files) {
+        if (f.archive.empty()) continue;
+        if (f.archive != open) {
+            open = f.archive;
+            vector<unsigned char>().swap(archive);
+            archive = readFile(root + L"Data\\" + open);
+            if (archive.empty()) return reason(L"无法读取 Data\\" + open);
+        }
+        string name;  // the path without "Data"; all paths are ASCII
+        for (wchar_t c : f.path.substr(5)) name += c == L'\\' ? '/' : static_cast<char>(c);
+        const auto old = unzip(archive, name.c_str());
+        auto picture = readFile(root + f.path + kNew);
+        for (size_t i = 0; i < picture.size() && i < old.size(); ++i) picture[i] ^= old[i];
+        if (old.empty() || sha256(picture.data(), picture.size()) != f.sha256)
+            return L"Data\\" + open + L" 不是已知的版本，请先在 Steam 里验证游戏文件的完整性";
+        if (!writeAll(root + f.path + kNew, picture.data(), picture.size())) return reason(L"无法写入 " + f.path);
+    }
+    return {};
 }
 
 // Decoder for the "deflate" method (RFC 1951).
@@ -295,7 +321,12 @@ Payload readPayload(const string& info, vector<unsigned char> cab) {
     p.version = lines[0];
     p.originalExe = lines[1];
     p.fixedExe = lines[2];
-    for (size_t i = 3; i < lines.size(); ++i) p.files.push_back({lines[i].substr(0, 64), wstring(lines[i].begin() + 65, lines[i].end())});
+    for (size_t i = 3; i < lines.size(); ++i) {  // "SHA-256 path", or "SHA-256@archive path" for a difference
+        const string& l = lines[i];
+        const size_t space = l.find(' ');
+        if (space < 64 || space == string::npos) return {};
+        p.files.push_back({l.substr(0, 64), wstring(l.begin() + space + 1, l.end()), space > 64 ? wstring(l.begin() + 65, l.begin() + space) : wstring()});
+    }
     p.cab = std::move(cab);
     return p;
 }
@@ -323,11 +354,9 @@ State inspect(const wstring& game, const Payload& payload, wstring* file) {
     for (const PayloadFile& f : payload.files)
         if (!check(f.path, f.sha256)) return State::Foreign;
     if (!check(kSpeech, sha256File(root + kSpeechFrom))) return State::Foreign;
-    const Exe exe = exeOf(game, payload);
-    if (exe == Exe::Other) return State::WrongExe;
+    if (exeOf(game, payload) == Exe::Other) return State::WrongExe;
     if (record.version.empty()) return State::Ready;
     if (record.version != payload.version) return State::OtherVersion;
-    if (exe == Exe::Original && recorded(record, kExe, payload.fixedExe)) whole = false;
     return whole ? State::Installed : State::Incomplete;
 }
 
@@ -344,12 +373,11 @@ wstring describe(State state, const wstring& file) {
     return {};
 }
 
-Result install(const wstring& game, const Payload& payload, const vector<unsigned char>& exe) {
+Result install(const wstring& game, const Payload& payload) {
     wstring file;
     const State state = inspect(game, payload, &file);
     if (state == State::NoGame || state == State::WrongExe || state == State::Foreign) return {false, describe(state, file)};
     if (gameRunning()) return {false, L"请先退出游戏"};
-    if (!exe.empty() && sha256(exe.data(), exe.size()) != payload.fixedExe) return {false, L"鼠标修复的 fforce.exe 校验失败"};
     const wstring root = game + L"\\";
     const Record before = readRecord(game);
 
@@ -357,10 +385,10 @@ Result install(const wstring& game, const Payload& payload, const vector<unsigne
     vector<Entry> after;
     for (const PayloadFile& f : payload.files) after.push_back({f.sha256, '+', f.path});
     after.push_back({sha256File(root + kSpeechFrom), '+', kSpeech});
-    const bool swap = !exe.empty() && exeOf(game, payload) == Exe::Original;
-    if (swap || recorded(before, kExe, payload.fixedExe, '+')) after.push_back({payload.fixedExe, '+', kExe});
+    // The program that an earlier version replaced stays, and so does the note to put the old one back.
+    const bool replaced = recorded(before, kExe, payload.fixedExe, '+');
     for (Entry& e : after)
-        if (e.path != kExe && sha256File(root + e.path) == e.sha256 && !recorded(before, e.path, e.sha256, '+')) e.kind = '=';
+        if (sha256File(root + e.path) == e.sha256 && !recorded(before, e.path, e.sha256, '+')) e.kind = '=';
 
     // Write everything beside its place and check it.
     vector<wstring> staged;
@@ -368,7 +396,7 @@ Result install(const wstring& game, const Payload& payload, const vector<unsigne
         makeFolders(game, f.path);
         staged.push_back(root + f.path + kNew);
     }
-    const wstring speech = root + kSpeech + kNew, program = root + kExe + kNew;
+    const wstring speech = root + kSpeech + kNew;
     makeFolders(game, kSpeech);
     wstring error;
     wchar_t temp[MAX_PATH], cab[MAX_PATH] = L"";
@@ -376,12 +404,12 @@ Result install(const wstring& game, const Payload& payload, const vector<unsigne
     else if (!writeAll(cab, payload.cab.data(), payload.cab.size())) error = reason(L"无法写入临时文件");
     else if (!SetupIterateCabinetW(cab, 0, extractOne, &staged)) error = reason(L"无法写入游戏目录");
     else if (!CopyFileW((root + kSpeechFrom).c_str(), speech.c_str(), FALSE)) error = reason(L"无法复制语音列表");
-    else if (swap && !writeAll(program, exe.data(), exe.size())) error = reason(L"无法写入 fforce.exe");
     SetFileAttributesW(speech.c_str(), FILE_ATTRIBUTE_NORMAL);
     if (cab[0]) DeleteFileW(cab);
+    if (error.empty()) error = redraw(root, payload);
     if (error.empty())
         for (const Entry& e : after)
-            if ((e.path != kExe || swap) && sha256File(root + e.path + kNew) != e.sha256) { error = L"解出的 " + e.path + L" 校验失败，安装程序可能已损坏"; break; }
+            if (sha256File(root + e.path + kNew) != e.sha256) { error = L"解出的 " + e.path + L" 校验失败，安装程序可能已损坏"; break; }
 
     // Until everything is in place the record names the old and the new files, so an interrupted
     // installation can be repaired or removed.
@@ -401,10 +429,11 @@ Result install(const wstring& game, const Payload& payload, const vector<unsigne
     if (error.empty())
         for (const Entry& e : after) {
             const wstring path = root + e.path;
-            if (e.path == kExe && !swap) continue;
             const bool had = exists(path);
-            if (had && (e.path == kSettings || sha256File(path) == e.sha256)) continue;
-            if (e.path == kExe && !CopyFileW(path.c_str(), (root + kExeKept).c_str(), FALSE)) { error = reason(L"无法备份 fforce.exe"); break; }
+            const string now = had ? sha256File(path) : string();
+            if (now == e.sha256) continue;
+            // Settings that the player changed stay, others may get new entries.
+            if (had && e.path == kSettings && now != kFirstSettings && !recorded(before, e.path, now)) continue;
             if (had && !move(path, path + kOld)) { error = reason(L"无法替换 " + e.path); break; }
             if (!move(path + kNew, path)) {
                 error = reason(L"无法写入 " + e.path);
@@ -415,12 +444,13 @@ Result install(const wstring& game, const Payload& payload, const vector<unsigne
         }
     if (error.empty())
         for (const Entry& e : after)
-            if (e.path != kSettings && sha256File(root + e.path) != e.sha256 && !(e.path == kExe && !swap)) { error = e.path + L" 写入后校验失败"; break; }
-    if (error.empty() && !writeRecord(game, payload.version, after)) error = reason(L"无法写入安装记录");
+            if (e.path != kSettings && sha256File(root + e.path) != e.sha256) { error = e.path + L" 写入后校验失败"; break; }
+    vector<Entry> kept = after;
+    if (replaced) kept.push_back({payload.fixedExe, '+', kExe});
+    if (error.empty() && !writeRecord(game, payload.version, kept)) error = reason(L"无法写入安装记录");
 
     if (!error.empty()) {
         undo();
-        if (swap) DeleteFileW((root + kExeKept).c_str());
         if (before.version.empty()) DeleteFileW((root + kRecord).c_str());
         else writeRecord(game, before.version, before.entries);
     }
@@ -437,8 +467,7 @@ Result install(const wstring& game, const Payload& payload, const vector<unsigne
         DeleteFileW((root + e.path).c_str());
         dropFolders(game, e.path);
     }
-    if (exeOf(game, payload) == Exe::Original) return {true, L"汉化已安装，没有安装鼠标修复"};
-    return {true, L"汉化和鼠标修复都已安装，请从 Steam 启动游戏"};
+    return {true, L"汉化已安装，请从 Steam 启动游戏"};
 }
 
 Result uninstall(const wstring& game, const Payload& payload) {
@@ -448,7 +477,7 @@ Result uninstall(const wstring& game, const Payload& payload) {
     const wstring root = game + L"\\";
     const string now = sha256File(root + kExe);
     wstring notes;
-    // The program first: it is the only file of the game that was replaced.
+    // The program first, if an earlier version replaced it.
     const wstring kept = root + kExeKept;
     if (recorded(record, kExe, now, '+')) {
         if (sha256File(kept) != payload.originalExe) notes += L"\n没有找到原版 fforce.exe 的备份，可以在 Steam 里验证文件来还原";
@@ -520,8 +549,9 @@ vector<unsigned char> unzip(const vector<unsigned char>& zip, const char* name) 
         if (at + 46 > zip.size() || u32(at) != 0x02014b50) return out;
         const size_t length = u16(at + 28), method = u16(at + 10), packed = u32(at + 20), size = u32(at + 24), local = u32(at + 42);
         if (at + 46 + length > zip.size()) return out;
-        const string path(zip.begin() + at + 46, zip.begin() + at + 46 + length);
-        if (!_stricmp(path.substr(path.find_last_of("/\\") + 1).c_str(), name)) {
+        string path(zip.begin() + at + 46, zip.begin() + at + 46 + length);
+        std::replace(path.begin(), path.end(), '\\', '/');
+        if (!_stricmp(path.c_str(), name)) {
             if (local + 30 > zip.size() || size > 64u << 20) return out;
             const size_t from = local + 30 + u16(local + 26) + u16(local + 28);
             if (from > zip.size() || packed > zip.size() - from) return out;

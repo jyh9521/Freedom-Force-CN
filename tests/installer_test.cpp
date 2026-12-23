@@ -1,6 +1,6 @@
 // Drives the installer's file operations on a disposable folder with small stand-ins for the files.
-// usage: installer_test FOLDER PAYLOAD_CAB PAYLOAD_TXT ZIP
-// The files in the cabinet, the original program ("original program") and the ZIP come from tools/build_installer.py.
+// usage: installer_test FOLDER PAYLOAD_CAB PAYLOAD_TXT ART_FF
+// The files in the cabinet, the original program ("original program") and the archive come from tools/build_installer.py.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
@@ -40,26 +40,25 @@ int wmain(int argc, wchar_t** argv) {
                        record = root + L"FreedomForce_zh-CN.install";
     const std::string info = text(argv[3]);
     const Payload p = readPayload(info, readFile(argv[2]));
-    CHECK(p.files.size() == 5 && p.version == "2");
+    CHECK(p.files.size() == 6 && p.version == "2");
     const auto zip = readFile(argv[4]);
-    const auto fix = unzip(zip, "fforce.exe");
-    CHECK(sha256(fix.data(), fix.size()) == p.fixedExe);
-    CHECK(unzip(zip, "stored.txt").size() == 6 && unzip(zip, "other").empty());
+    const std::string art(zip.begin(), zip.end());
+    CHECK(unzip(zip, "Art/library/sign.tga").size() == 36000 && unzip(zip, "stored.txt").size() == 6 && unzip(zip, "sign.tga").empty());
     for (size_t i = 0; i < zip.size(); i += 7) {  // damaged archives must not do harm
         auto bad = zip;
         bad[i] ^= 0x41;
-        const auto r = unzip(bad, "fforce.exe");
+        const auto r = unzip(bad, "Art/library/sign.tga");
         if (!r.empty()) (void)sha256(r.data(), r.size());
         bad.resize(i);
-        unzip(bad, "fforce.exe");
+        unzip(bad, "Art/library/sign.tga");
     }
 
-    CHECK(inspect(game, p) == State::NoGame && !install(game, p, fix).ok);
+    CHECK(inspect(game, p) == State::NoGame && !install(game, p).ok);
     for (const wchar_t* d : {L"Data", L"Data\\Lang", L"Data\\Lang\\English"}) CreateDirectoryW((root + d).c_str(), nullptr);
     write(exe, "unknown program");
-    write(root + L"Data\\art.ff", "art");
+    write(root + L"Data\\art.ff", art);
     write(root + L"Data\\Lang\\English\\speech.dat", "speech list");
-    CHECK(inspect(game, p) == State::WrongExe && !install(game, p, fix).ok && !there(chinese));
+    CHECK(inspect(game, p) == State::WrongExe && !install(game, p).ok && !there(chinese));
     write(exe, "original program");
     CHECK(inspect(game, p) == State::Ready && exeOf(game, p) == Exe::Original);
     const std::string clean = snapshot(game);
@@ -67,44 +66,38 @@ int wmain(int argc, wchar_t** argv) {
     // A damaged package or program changes nothing.
     Payload bad = p;
     bad.cab[bad.cab.size() / 2] ^= 0x55;
-    CHECK(!install(game, bad, fix).ok && snapshot(game) == clean);
-    auto badFix = fix;
-    badFix[0] ^= 1;
-    CHECK(!install(game, p, badFix).ok && snapshot(game) == clean);
-
-    // Install, repeat, remove.
-    CHECK(install(game, p, fix).ok && inspect(game, p) == State::Installed && exeOf(game, p) == Exe::Fixed);
-    CHECK(text(chinese + L"speech.dat") == "speech list" && text(root + L"fforce.exe.original") == "original program");
-    const std::string full = snapshot(game);
-    CHECK(full.find(".ffcn-") == std::string::npos);
-    CHECK(install(game, p, fix).ok && snapshot(game) == full);
-    CHECK(install(game, p, {}).ok && snapshot(game) == full);
-    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
-    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
-
-    // Without the mouse fix, and adding it later.
-    CHECK(install(game, p, {}).ok && inspect(game, p) == State::Installed && exeOf(game, p) == Exe::Original && !there(root + L"fforce.exe.original"));
-    CHECK(install(game, p, fix).ok && snapshot(game) == full);
-
-    // Steam puts its program back, or a file is lost: repaired.
-    write(exe, "original program");
-    CHECK(inspect(game, p) == State::Incomplete && install(game, p, fix).ok && snapshot(game) == full);
-    DeleteFileW((chinese + L"strings.dat").c_str());
-    CHECK(inspect(game, p) == State::Incomplete && install(game, p, fix).ok && snapshot(game) == full);
-    write(exe, "original program");
-    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
-
-    // A file in use: everything stays as it was.
-    for (const wchar_t* name : {L"fforce.exe"}) {
-        HANDLE busy = CreateFileW((root + name).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-        CHECK(!install(game, p, fix).ok && snapshot(game) == clean);
-        CloseHandle(busy);
+    CHECK(!install(game, bad).ok && snapshot(game) == clean);
+    // So does another version of the game's pictures.
+    std::string other = art;
+    other[art.find("Art/library/sign.tga") + 30] ^= 1;
+    for (const std::string& data : {other, std::string("no archive")}) {
+        write(root + L"Data\\art.ff", data);
+        CHECK(!install(game, p).ok);
+        write(root + L"Data\\art.ff", art);
+        CHECK(snapshot(game) == clean);
     }
 
+    // Install, repeat, remove.
+    CHECK(install(game, p).ok && inspect(game, p) == State::Installed && exeOf(game, p) == Exe::Original);
+    CHECK(text(chinese + L"speech.dat") == "speech list" && text(root + L"Data\\Art\\library\\sign.tga").substr(0, 23) == "new and longer picture ");
+    const std::string full = snapshot(game);
+    CHECK(full.find(".ffcn-") == std::string::npos);
+    CHECK(install(game, p).ok && snapshot(game) == full);
+    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
+    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
+
+    // A lost file is repaired.
+    CHECK(install(game, p).ok);
+    for (const wchar_t* name : {L"Data\\Lang\\Chinese\\strings.dat", L"Data\\Art\\library\\sign.tga"}) {
+        DeleteFileW((root + name).c_str());
+        CHECK(inspect(game, p) == State::Incomplete && install(game, p).ok && snapshot(game) == full);
+    }
+    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
+
     // The player's settings survive a repair and an update.
-    CHECK(install(game, p, fix).ok);
+    CHECK(install(game, p).ok);
     write(root + L"ffcn.ini", "my settings");
-    CHECK(inspect(game, p) == State::Installed && install(game, p, fix).ok && text(root + L"ffcn.ini") == "my settings");
+    CHECK(inspect(game, p) == State::Installed && install(game, p).ok && text(root + L"ffcn.ini") == "my settings");
 
     // Update from another version, with one file that no longer exists in this one.
     std::string old = text(record);
@@ -114,32 +107,52 @@ int wmain(int argc, wchar_t** argv) {
     old += sha256("gone", 4) + " + Data\\gone.txt\n" + sha256("older strings", 13) + " + Data\\Lang\\Chinese\\strings.dat\n";
     write(record, old);
     CHECK(inspect(game, p) == State::OtherVersion);
+    write(root + L"ffcn.ini", "older settings");
+    write(record, old + sha256("older settings", 14) + " + ffcn.ini\n");
     const std::string older = snapshot(game);
     HANDLE busy = CreateFileW((chinese + L"strings.dat").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    CHECK(!install(game, p, fix).ok && snapshot(game) == older);
+    CHECK(!install(game, p).ok && snapshot(game) == older);
     CloseHandle(busy);
-    CHECK(install(game, p, fix).ok && inspect(game, p) == State::Installed && !there(root + L"Data\\gone.txt"));
+    CHECK(install(game, p).ok && inspect(game, p) == State::Installed && !there(root + L"Data\\gone.txt"));
+    CHECK(text(root + L"ffcn.ini") == "[Screen]");
     CHECK(uninstall(game, p).ok && snapshot(game) == clean);
 
     // Files of someone else are neither replaced nor removed.
     write(root + L"dinput.dll", "another wrapper");
     std::wstring name;
-    CHECK(inspect(game, p, &name) == State::Foreign && name == L"dinput.dll" && !install(game, p, fix).ok && text(root + L"dinput.dll") == "another wrapper");
+    CHECK(inspect(game, p, &name) == State::Foreign && name == L"dinput.dll" && !install(game, p).ok && text(root + L"dinput.dll") == "another wrapper");
     DeleteFileW((root + L"dinput.dll").c_str());
-    CHECK(install(game, p, fix).ok);
+    CHECK(install(game, p).ok);
     write(chinese + L"strings.dat", "edited by someone");
-    CHECK(inspect(game, p) == State::Foreign && !install(game, p, fix).ok);
+    CHECK(inspect(game, p) == State::Foreign && !install(game, p).ok);
     CHECK(uninstall(game, p).ok && text(chinese + L"strings.dat") == "edited by someone" && exeOf(game, p) == Exe::Original);
     DeleteFileW((chinese + L"strings.dat").c_str());
     RemoveDirectoryW((root + L"Data\\Lang\\Chinese").c_str());
     CHECK(snapshot(game) == clean);
 
-    // The player already installed the mouse fix by hand: it stays after the removal.
+    // Versions up to 0.1.1 replaced the program: it stays when updating, and the old one returns with the removal.
+    std::string fixed;
+    for (int i = 0; i < 5000; ++i) fixed += "fixed program ";
+    CHECK(sha256(fixed.data(), fixed.size()) == p.fixedExe);
+    CHECK(install(game, p).ok);
+    write(record, "1" + text(record).substr(1) + p.fixedExe + " + fforce.exe\n");
+    write(root + L"fforce.exe.original", "original program");
+    write(exe, fixed);
+    CHECK(inspect(game, p) == State::OtherVersion && install(game, p).ok && inspect(game, p) == State::Installed && exeOf(game, p) == Exe::Fixed);
+    CHECK(install(game, p).ok && text(root + L"fforce.exe.original") == "original program");
+    CHECK(uninstall(game, p).ok && snapshot(game) == clean);
+    // The same after Steam put its program back.
+    CHECK(install(game, p).ok);
+    write(record, "1" + text(record).substr(1) + p.fixedExe + " + fforce.exe\n");
+    write(root + L"fforce.exe.original", "original program");
+    CHECK(install(game, p).ok && inspect(game, p) == State::Installed && uninstall(game, p).ok && snapshot(game) == clean);
+
+    // The player installed the mouse fix by hand: it stays after the removal.
     write(root + L"d3d8.dll", "d3d8");
-    write(exe, std::string(fix.begin(), fix.end()));
+    write(exe, fixed);
     const std::string manual = snapshot(game);
-    CHECK(inspect(game, p) == State::Ready && install(game, p, fix).ok && inspect(game, p) == State::Installed && !there(root + L"fforce.exe.original"));
-    CHECK(install(game, p, fix).ok && uninstall(game, p).ok && snapshot(game) == manual);
+    CHECK(inspect(game, p) == State::Ready && install(game, p).ok && inspect(game, p) == State::Installed && !there(root + L"fforce.exe.original"));
+    CHECK(install(game, p).ok && uninstall(game, p).ok && snapshot(game) == manual);
 
     printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

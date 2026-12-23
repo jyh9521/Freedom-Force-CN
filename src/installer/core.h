@@ -3,11 +3,16 @@
 #include <string>
 #include <vector>
 
-struct PayloadFile { std::string sha256; std::wstring path; };  // path below the game folder
+struct PayloadFile {
+    std::string sha256;
+    std::wstring path;     // below the game folder
+    std::wstring archive;  // for a redrawn picture of the game, for example art.ff: the cabinet holds only the
+                           // difference (XOR) to the file of the same name in this archive in Data
+};
 
 struct Payload {
     std::string version;
-    std::string originalExe, fixedExe;  // SHA-256 of fforce.exe from Steam and from the mouse fix
+    std::string originalExe, fixedExe;  // SHA-256 of fforce.exe from Steam and from the mouse fix that versions up to 0.1.1 put in its place
     std::vector<PayloadFile> files;     // named f000, f001, ... in the cabinet
     std::vector<unsigned char> cab;
 };
@@ -34,11 +39,10 @@ Exe exeOf(const std::wstring& game, const Payload& payload);
 State inspect(const std::wstring& game, const Payload& payload, std::wstring* file = nullptr);
 std::wstring describe(State state, const std::wstring& file);
 
-// `exe` is fforce.exe from the mouse fix, or empty to leave the game's own.
-Result install(const std::wstring& game, const Payload& payload, const std::vector<unsigned char>& exe);
+Result install(const std::wstring& game, const Payload& payload);
 Result uninstall(const std::wstring& game, const Payload& payload);
 std::wstring findGame();
 
-// Unpack one file of a ZIP archive. Empty when it is missing or damaged.
+// Unpack one file of a ZIP archive, named with its folders. Empty when it is missing or damaged.
 std::vector<unsigned char> unzip(const std::vector<unsigned char>& zip, const char* name);
 std::vector<unsigned char> readFile(const std::wstring& path);

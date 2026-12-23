@@ -87,6 +87,23 @@
 | central city tower | 中央大厦 |
 | celestial clock | 天界时钟 |
 
+## 图片里的招牌
+
+| 英文 | 译名 |
+|---|---|
+| Pop's | 老爹 |
+| Joe's Jewellery / Joe's Hot Dogs | 乔氏珠宝 / 乔氏热狗 |
+| The Patriot Times / Daily Post | 爱国者时报 / 每日邮报 |
+| Puritan Park | 清教徒公园 |
+| Caldonni | 卡尔多尼 |
+| Fat Tony's | 胖托尼 |
+| Wok 'n Roll | 摇滚炒锅 |
+| Homer's | 荷马 |
+| Granada | 格拉纳达 |
+| Punchy | 劲白 |
+| Xyclon 12 | 赛克隆12 |
+| Jersey Fried Chicken | 泽西炸鸡 |
+
 ## 规则用语
 
 | 英文 | 译名 |

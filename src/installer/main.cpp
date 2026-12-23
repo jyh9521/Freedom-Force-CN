@@ -1,15 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shlobj.h>
-#include <winhttp.h>
 #include "core.h"
 #include "resource.h"
-
-// The mouse fix from the Steam community. It holds the game's program without copy protection, so it is
-// downloaded from its own place and not part of this file.
-static const wchar_t kFixHost[] = L"bold-sunset-b561.fgsfds-3dd.workers.dev";
-static const wchar_t kFixPath[] = L"/superheater/freedom_force_mouse_fix.zip";
-static const wchar_t kFixName[] = L"freedom_force_mouse_fix.zip";
 
 static Payload g_payload;
 static HFONT g_title;
@@ -32,64 +25,17 @@ static void refresh(HWND w, const wchar_t* message = nullptr) {
     std::wstring file;
     const State s = inspect(folder(w), g_payload, &file);
     SetDlgItemTextW(w, IDC_STATUS, message ? message : describe(s, file).c_str());
-    EnableWindow(GetDlgItem(w, IDC_FIX), s != State::NoGame && s != State::WrongExe && exeOf(folder(w), g_payload) == Exe::Original);
     const bool can = s == State::Ready || s == State::Installed || s == State::Incomplete || s == State::OtherVersion;
     EnableWindow(GetDlgItem(w, IDC_INSTALL), can);
     SetDlgItemTextW(w, IDC_INSTALL, s == State::Installed || s == State::Incomplete ? L"修复(&I)" : s == State::OtherVersion ? L"更新(&I)" : L"安装(&I)");
     EnableWindow(GetDlgItem(w, IDC_REMOVE), s == State::Installed || s == State::Incomplete || s == State::OtherVersion);
 }
 
-static std::vector<unsigned char> download() {
-    std::vector<unsigned char> data;
-    HINTERNET session = WinHttpOpen(L"FreedomForce-zh-CN", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (session) WinHttpSetTimeouts(session, 10000, 10000, 15000, 15000);
-    HINTERNET host = session ? WinHttpConnect(session, kFixHost, INTERNET_DEFAULT_HTTPS_PORT, 0) : nullptr;
-    HINTERNET request = host ? WinHttpOpenRequest(host, L"GET", kFixPath, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
-    DWORD status = 0, size = sizeof status, n = 0;
-    if (request && WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(request, nullptr) &&
-        WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX) && status == 200) {
-        unsigned char b[16384];
-        while (WinHttpReadData(request, b, sizeof b, &n) && n && data.size() < 16u << 20) data.insert(data.end(), b, b + n);
-    }
-    if (request) WinHttpCloseHandle(request);
-    if (host) WinHttpCloseHandle(host);
-    if (session) WinHttpCloseHandle(session);
-    return data;
-}
-
-// fforce.exe from the mouse fix: from a ZIP file beside this program, else from the internet.
-static std::vector<unsigned char> fixedProgram() {
-    wchar_t self[MAX_PATH];
-    GetModuleFileNameW(nullptr, self, MAX_PATH);
-    std::wstring path = self;
-    path.resize(path.rfind(L'\\') + 1);
-    for (int source = 0; source < 2; ++source) {
-        auto exe = unzip(source ? download() : readFile(path + kFixName), "fforce.exe");
-        if (!exe.empty() && sha256(exe.data(), exe.size()) == g_payload.fixedExe) return exe;
-    }
-    return {};
-}
-
 static void apply(HWND w, bool add) {
     HCURSOR old = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
-    std::vector<unsigned char> exe;
-    if (add && IsWindowEnabled(GetDlgItem(w, IDC_FIX)) && IsDlgButtonChecked(w, IDC_FIX)) {
-        SetDlgItemTextW(w, IDC_STATUS, L"正在取得鼠标修复……");
-        UpdateWindow(w);
-        exe = fixedProgram();
-        if (exe.empty()) {
-            const std::wstring text = std::wstring(L"没能取得鼠标修复。可以自己下载 ") + kFixName + L"，放到安装程序旁边再试：\nhttps://" + kFixHost + kFixPath +
-                L"\n\n要先只安装汉化吗？";
-            if (MessageBoxW(w, text.c_str(), L"《自由力量》简体中文汉化", MB_YESNO | MB_ICONQUESTION) != IDYES) {
-                SetCursor(old);
-                refresh(w);
-                return;
-            }
-        }
-    }
     SetDlgItemTextW(w, IDC_STATUS, add ? L"正在安装……" : L"正在卸载……");
     UpdateWindow(w);
-    const Result r = add ? install(folder(w), g_payload, exe) : uninstall(folder(w), g_payload);
+    const Result r = add ? install(folder(w), g_payload) : uninstall(folder(w), g_payload);
     SetCursor(old);
     refresh(w, r.text.c_str());
     MessageBoxW(w, r.text.c_str(), L"《自由力量》简体中文汉化", r.ok ? MB_ICONINFORMATION : MB_ICONWARNING);
@@ -122,7 +68,6 @@ static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM) {
         g_title = CreateFontIndirectW(&f);
         SendDlgItemMessageW(w, IDC_TITLE, WM_SETFONT, reinterpret_cast<WPARAM>(g_title), TRUE);
         SetDlgItemTextW(w, IDC_VERSION, (L"版本 " + std::wstring(g_payload.version.begin(), g_payload.version.end())).c_str());
-        CheckDlgButton(w, IDC_FIX, BST_CHECKED);
         SetDlgItemTextW(w, IDC_FOLDER, findGame().c_str());
         refresh(w);
         return TRUE;
