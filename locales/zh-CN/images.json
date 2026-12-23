@@ -424,7 +424,7 @@
     {"text": "美国空军", "quad": [14, 93, 64, 98, 64, 107, 14, 103], "font": "sans", "weight": 800, "fill": "#101010", "gap": 0.3}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/The_Bullet/textures/02_plane1.tga"]],
    "steps": [
-    {"erase": [113, 126, 192, 130, 192, 143, 113, 140], "ink": ["#000000"], "near": 150, "grow": 1, "fill": "gradient", "avoid": ["#000000"]},
+    {"erase": [113, 117, 132, 117, 138, 125, 192, 129, 192, 143, 113, 140], "ink": ["#000000"], "near": 150, "grow": 1, "fill": [{"tone": "#e8f0f8", "near": 50}]},
     {"text": "美国空军", "quad": [116, 126, 186, 131, 186, 142, 116, 139], "font": "sans", "weight": 800, "fill": "#101010", "gap": 0.3}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/The_Bullet/textures/02_zap.tga"]],
    "steps": [
@@ -835,9 +835,9 @@
     {"text": "可乐", "font": "oblique", "weight": 1, "fill": "#a02838", "quad": [76.0, 45.0, 99.8, 55.6, 94.1, 68.4, 70.3, 57.8]}]},
   {"textures": [["art:Art/library/area_specific/_textures/billboard_pisa.tga"]],
    "steps": [
-    {"erase": [8, 8, 172, 8, 172, 110, 163, 130, 150, 156, 148, 172, 140, 186, 8, 186], "fill": [{"tone": "#ffffff", "near": 20}, {"tone": "#f83434", "near": 40, "shape": [0, 0, 190, 0, 190, 92, 0, 109.6]}]},
-    {"erase": [10, 197, 118, 199, 118, 242, 10, 242], "fill": "#309c3c"},
-    {"text": "比萨", "quad": [22, 30, 152, 14, 156, 122, 30, 140], "stretch": 1.6, "squeeze": 1.6, "font": "thin", "fill": "#ffffff", "edge": ["#000000", 2], "shadow": ["#000000", 3, 3], "weight": 4},
+    {"erase": [8, 8, 168, 8, 168, 100, 160, 126, 150, 150, 148, 162, 146, 172, 138, 186, 8, 186], "fill": [{"tone": "#ffffff", "near": 30, "flat": true, "shape": [0, 0, 256, 0, 256, 256, 0, 256]}, {"tone": "#f83434", "near": 30, "flat": true, "shape": [0, 0, 190, 0, 190, 92, 0, 109.6]}]},
+    {"erase": [10, 197, 118, 199, 118, 242, 10, 242], "fill": "#31a23b"},
+    {"text": "比萨", "quad": [22, 30, 152, 14, 156, 122, 30, 140], "stretch": 1.6, "squeeze": 1.6, "font": "thin", "fill": "#ffffff", "edge": ["#000000", 2], "shadow": ["#000000", 3, 3], "weight": 1},
     {"text": "斜塔餐厅", "quad": [18, 156, 146, 140, 146, 166, 20, 184], "font": "comic", "fill": "#f02c34", "gap": 0.1},
     {"text": "意大利风味", "quad": [14, 204, 116, 206, 116, 232, 14, 230], "font": "thin", "weight": 4, "fill": "#081008", "squeeze": 1.5}]},
   {"textures": [["art:Art/library/area_specific/_textures/billboard_punchy.tga"]],
@@ -909,15 +909,15 @@
   {"textures": [["art:Art/library/area_specific/_textures/building_firestation_01.tga"]],
    "steps": [
     {"erase": [2, 80, 126, 119], "ink": ["#181410", "#504838", "#6a6250"], "near": 56, "grow": 3},
-    {"text": "消防站", "box": [14, 80, 114, 106], "font": "serif", "weight": 800, "fill": "#1c1814", "gap": 0.3, "stretch": 1.5},
+    {"text": "消防站", "box": [14, 80, 114, 106], "font": "serif", "weight": 700, "fill": "#1c1814", "gap": 0.3, "stretch": 1.5},
     {"text": "建于1911年", "box": [42, 109, 84, 117], "font": "serif", "weight": 600, "fill": "#6a6250"},
     {"erase": [147, 82, 238, 109], "fill": "#380a0a"},
-    {"text": "紧急救援", "box": [152, 85, 234, 106], "font": "serif", "weight": 800, "fill": "#ffffff", "glow": ["#c89090", 2], "gap": 0.12}]},
+    {"text": "紧急救援", "box": [152, 85, 234, 106], "font": "serif", "weight": 700, "fill": "#ffffff", "glow": ["#c89090", 2], "gap": 0.12}]},
   {"textures": [["art:Art/library/area_specific/_textures/building_jeweller.tga"]],
    "steps": [
-    {"erase": [136, 64, 224, 44, 226, 70, 196, 74, 196, 84, 136, 92], "ink": ["#000000"], "near": 120, "grow": 2},
-    {"text": "乔氏珠宝", "quad": [140, 68, 218, 50, 218, 68, 140, 88], "font": "brush", "weight": 6, "fill": "#0c0c0c", "gap": 0.05},
-    {"erase": [142, 88, 216, 99], "apart": [15, 14], "grow": 1},
+    {"erase": [137, 90, 137, 72, 144, 64, 160, 61, 175, 61, 176, 55, 198, 50, 199, 47, 209, 47, 212, 56, 225, 54, 225, 71, 219, 73, 212, 70, 200, 73, 190, 76, 176, 80, 165, 84, 142, 90], "ink": ["#000000"], "near": 130, "grow": 1, "fill": "gradient", "avoid": ["#000000"]},
+    {"text": "乔氏珠宝", "quad": [140, 68, 218, 50, 218, 68, 140, 88], "font": "brush", "weight": 2, "fill": "#0c0c0c", "gap": 0.05},
+    {"erase": [143, 89.2, 214, 89.2, 214, 98, 143, 98], "grow": 1, "ink": ["#807050", "#a89878", "#605038"], "near": 62, "fill": [{"tone": "#e6e6e6", "near": 45}]},
     {"text": "上等金饰　名贵宝石", "box": [146, 89, 212, 97], "font": "serif", "weight": 800, "fill": "#807050"},
     {"erase": [13, 202, 51, 211], "ink": ["#000000"], "near": 140, "grow": 1},
     {"text": "乔氏珠宝", "box": [16, 202, 48, 211], "font": "serif", "weight": 800, "fill": "#101010"},
@@ -989,14 +989,14 @@
   {"textures": [["art:Art/library/area_specific/_textures/so_news_stand.tga"]],
    "steps": [
     {"erase": [4, 164, 160, 190], "ink": ["#000000", "#808080"], "near": 126, "grow": 1, "fill": "#fcfcfc"},
-    {"text": "报刊亭", "box": [24, 163, 138, 190], "font": "serif", "weight": 900, "fill": "#101010", "shadow": ["#a0a0a0", 1.5, 1.5], "gap": 0.3},
+    {"text": "报刊亭", "box": [24, 163, 138, 190], "font": "serif", "weight": 700, "fill": "#101010", "shadow": ["#a0a0a0", 1.5, 1.5], "gap": 0.3},
     {"erase": [30, 223, 58, 247], "fill": "#d4d4d4"},
-    {"text": "马特·凯恩斯", "box": [31, 225, 57, 233], "font": "sans", "weight": 900, "fill": "#101010"},
-    {"text": "登上游戏！", "box": [31, 236, 57, 245], "font": "sans", "weight": 900, "fill": "#101010"},
+    {"text": "马特·凯恩斯", "box": [31, 225, 57, 233], "font": "sans", "weight": 700, "fill": "#101010"},
+    {"text": "登上游戏！", "box": [31, 236, 57, 245], "font": "sans", "weight": 700, "fill": "#101010"},
     {"erase": [66, 211, 109, 223], "fill": "#d8d8d8"},
-    {"text": "爱国者时报", "box": [68, 212, 107, 222], "font": "sans", "weight": 900, "fill": "#101010"},
+    {"text": "爱国者时报", "box": [68, 212, 107, 222], "font": "sans", "weight": 700, "fill": "#101010"},
     {"erase": [117, 221, 167, 230], "fill": "#e4e4e4"},
-    {"text": "特别报道", "box": [122, 221, 162, 230], "gap": 0.2, "font": "sans", "weight": 900, "fill": "#101010"}]},
+    {"text": "特别报道", "box": [122, 221, 162, 230], "gap": 0.2, "font": "sans", "weight": 700, "fill": "#101010"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_park_gate_sign.tga"]],
    "steps": [
     {"erase": [10, 17, 248, 48], "apart": [61, 22], "grow": 3, "radius": 6},
@@ -1022,25 +1022,25 @@
   {"textures": [["art:Art/library/area_specific/_textures/so_robotcrate_01.tga"]],
    "steps": [
     {"erase": [79, 17, 113, 34], "fill": "#fcb00c"},
-    {"text": "机器人", "box": [82, 18, 110, 29], "font": "sans", "weight": 800, "fill": "#f8f0d8", "shadow": ["#a06808", 0.8, 0.8]},
+    {"text": "机器人", "box": [82, 18, 110, 29], "font": "sans", "weight": 700, "fill": "#f8f0d8", "shadow": ["#a06808", 0.8, 0.8]},
     {"erase": [77, 36, 95, 49], "fill": "#fcb00c"},
-    {"text": "机械人", "box": [78, 38, 94, 47], "font": "sans", "weight": 900, "fill": "#0c0c0c"},
+    {"text": "机械人", "box": [78, 38, 94, 47], "font": "sans", "weight": 700, "fill": "#0c0c0c"},
     {"erase": [42, 55, 52, 107], "apart": [15, 18], "grow": 1},
     {"text": "机械人", "box": [42, 60, 52, 98], "font": "sans", "weight": 700, "fill": "#101030", "vertical": true, "gap": 0.35},
     {"erase": [21, 16, 44, 26], "fill": "#f0a810"},
-    {"text": "机器人", "box": [23, 16.5, 42, 25], "font": "sans", "weight": 800, "fill": "#f8f0d8", "shadow": ["#a06808", 0.6, 0.6]}]},
+    {"text": "机器人", "box": [23, 16.5, 42, 25], "font": "sans", "weight": 700, "fill": "#f8f0d8", "shadow": ["#a06808", 0.6, 0.6]}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_robotcrate_02.tga"]],
    "steps": [
     {"erase": [79, 40, 119, 64], "ink": ["#000000"], "near": 66, "grow": 1, "radius": 3},
-    {"text": "机械", "box": [88, 42, 116, 52], "gap": 0.12, "font": "sans", "weight": 900, "fill": "#0c0c0c"},
-    {"text": "公司", "box": [88, 53, 116, 63], "gap": 0.12, "font": "sans", "weight": 900, "fill": "#0c0c0c"},
+    {"text": "机械", "box": [88, 42, 116, 52], "gap": 0.12, "font": "sans", "weight": 700, "fill": "#0c0c0c"},
+    {"text": "公司", "box": [88, 53, 116, 63], "gap": 0.12, "font": "sans", "weight": 700, "fill": "#0c0c0c"},
     {"erase": [38, 77, 92, 90], "ink": ["#000000"], "near": 66, "grow": 1, "radius": 3},
-    {"text": "机器人零件", "box": [38, 77, 92, 89], "font": "sans", "weight": 900, "fill": "#0c0c0c"},
+    {"text": "机器人零件", "box": [42, 78.5, 88, 88.5], "font": "sans", "weight": 700, "fill": "#0c0c0c"},
     {"erase": [77, 118, 118, 144], "ink": ["#000000"], "near": 66, "grow": 1, "radius": 3},
-    {"text": "机械", "box": [86, 120, 115, 131], "gap": 0.12, "font": "sans", "weight": 900, "fill": "#0c0c0c"},
-    {"text": "公司", "box": [86, 133, 115, 144], "gap": 0.12, "font": "sans", "weight": 900, "fill": "#0c0c0c"},
     {"erase": [10, 226, 86, 138, 98, 138, 98, 160, 74, 176, 24, 246, 12, 246], "ink": ["#000000"], "near": 66, "grow": 1, "radius": 3},
-    {"text": "机器人零件", "quad": [16, 226, 84, 146, 97, 158, 28, 240], "font": "sans", "weight": 900, "fill": "#0c0c0c"}]},
+    {"text": "机器人零件", "quad": [16, 226, 84, 146, 97, 158, 28, 240], "font": "sans", "weight": 700, "fill": "#0c0c0c"},
+    {"text": "机械", "box": [86, 120, 115, 131], "gap": 0.12, "font": "sans", "weight": 700, "fill": "#0c0c0c"},
+    {"text": "公司", "box": [86, 133, 115, 144], "gap": 0.12, "font": "sans", "weight": 700, "fill": "#0c0c0c"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_25cbarber.tga"]],
    "steps": [
     {"erase": [28, 30, 46, 100], "ink": ["#dc2830", "#f0a0a0"], "near": 70, "grow": 1, "fill": "#fcf4f4"},
@@ -1058,7 +1058,7 @@
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_bread.tga"]],
    "steps": [
     {"erase": [20, 10, 95, 22], "fill": "#fcfcf8"},
-    {"text": "新鲜面包", "box": [26, 10, 90, 22], "font": "sans", "weight": 900, "fill": "#a07830", "edge": ["#20140c", 0.8], "gap": 0.2}]},
+    {"text": "新鲜面包", "box": [26, 10, 90, 22], "font": "sans", "weight": 700, "fill": "#a07830", "edge": ["#20140c", 0.8], "gap": 0.2}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_bstein.tga"]],
    "steps": [
     {"erase": [5, 4, 28, 124], "fill": "#e4e0dc"},
@@ -1104,9 +1104,9 @@
     {"text": "本店有售", "box": [14, 54, 50, 61], "font": "sans", "weight": 800, "fill": "#c02020"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_coffee_02.tga"]],
    "steps": [
-    {"erase": [9, 177, 115, 177, 109, 246, 15, 246], "fill": "#f4c00c"},
-    {"text": "穿城", "box": [14, 178, 110, 204], "font": "thin", "weight": 8, "fill": "#ffffff", "shadow": ["#302400", 1.5, 1.5], "gap": 0.3},
-    {"text": "咖啡", "box": [14, 208, 108, 244], "font": "thin", "weight": 5, "fill": "#ffffff", "shadow": ["#302400", 1.5, 1.5], "gap": 0.15, "stretch": 1.4}]},
+    {"erase": [9, 177, 115, 177, 109, 246, 15, 246], "fill": "#f4c00c", "ink": ["#ffffff", "#302400", "#908040"], "near": 95, "grow": 1},
+    {"text": "穿城", "box": [14, 178, 110, 204], "font": "thin", "weight": 2, "fill": "#ffffff", "shadow": ["#302400", 1.5, 1.5], "gap": 0.3},
+    {"text": "咖啡", "font": "thin", "weight": 1, "fill": "#ffffff", "shadow": ["#302400", 1.5, 1.5], "gap": 0.15, "stretch": 1.4, "box": [19, 208, 105, 243]}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_coffee_03.tga"]],
    "steps": [
     {"erase": [10.5, 50.5, 23, 47, 25, 44, 37, 41, 38, 55, 51, 53, 51, 43.5, 82, 33, 82, 47, 75, 50, 73, 64, 72.5, 79.5, 65, 82, 62, 84, 56, 88, 42, 89, 30, 93, 18, 96, 14, 80, 13.5, 66], "fill": [{"tone": "#fcfcfc", "near": 20}, {"tone": "#dadada", "near": 6, "line": [10, 72, 28, 72], "width": 0.8}, {"tone": "#dadada", "near": 6, "line": [11, 76, 41, 76], "width": 0.8}, {"tone": "#dadada", "near": 6, "line": [12, 80, 52, 80], "width": 0.8}, {"tone": "#dadada", "near": 6, "line": [14, 84, 62, 84], "width": 0.8}, {"tone": "#dadada", "near": 6, "line": [15, 88, 62, 88], "width": 0.8}, {"tone": "#dadada", "near": 6, "line": [16, 92, 60, 92], "width": 0.8}, {"tone": "#501010", "near": 30, "shape": [8, 61.5, 45, 72.7, 63, 78.7, 63, 85, 46, 80, 12, 71]}, {"tone": "#c03038", "near": 60, "shape": [8, 62.5, 45, 73.7, 63, 79.7, 63, 84, 46, 79, 12, 70]}]},
@@ -1193,9 +1193,11 @@
    "steps": [
     {"erase": [60, 19, 134, 34], "ink": ["#ffffff", "#b0b8d8", "#7884b0"], "near": 60, "grow": 3, "fill": "patches", "piece": 7, "reach": 25},
     {"erase": [72, 30, 202, 82], "ink": ["#ffffff", "#b0b8d8", "#7884b0"], "near": 60, "grow": 3, "fill": "patches", "piece": 7, "reach": 25, "except": [[94, 77, 115, 77, 115, 84, 94, 84]]},
+    {"erase": [138, 27, 166, 27, 166, 32, 138, 32], "ink": ["#ffffff", "#b0b8d8", "#7884b0"], "near": 70, "grow": 2, "fill": "patches", "piece": 7, "reach": 25},
+    {"erase": [77, 79, 93, 79, 93, 83, 77, 83], "ink": ["#ffffff", "#b0b8d8", "#7884b0"], "near": 70, "grow": 1, "fill": "patches", "piece": 7, "reach": 25},
     {"erase": [116, 80, 221, 97], "ink": ["#ffffff", "#b0b8d8", "#7884b0"], "near": 60, "grow": 3, "fill": "patches", "piece": 7, "reach": 25},
     {"text": "品质上乘", "box": [64, 19, 126, 33], "gap": 0.2, "font": "serif", "weight": 800, "fill": "#f4f4fc"},
-    {"text": "珠宝", "quad": [86, 42, 196, 28, 198, 70, 88, 80], "font": "script", "weight": 5, "fill": "#ffffff", "shadow": ["#061034", 2, 2], "stretch": 1.5},
+    {"text": "珠宝", "font": "brush", "weight": 1, "fill": "#ffffff", "shadow": ["#061034", 2, 2], "stretch": 1.3, "quad": [78, 40, 200, 25, 202, 72, 80, 84]},
     {"text": "入口", "box": [134, 79, 196, 97], "gap": 0.6, "font": "sans", "weight": 900, "fill": "#ffffff"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_liquor.tga"]],
    "steps": [
@@ -1215,16 +1217,16 @@
     {"text": "小店", "box": [32, 165, 94, 192], "font": "slab", "fill": "#080808", "stretch": 1.5, "gap": 0.2}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_museum.tga"]],
    "steps": [
-    {"erase": [18, 27, 124, 61], "ink": ["#4c481c", "#787450", "#302c10"], "near": 52, "grow": 2, "grain": 4},
-    {"text": "自然历史", "box": [26, 27, 118, 43], "gap": 0.3, "font": "serif", "weight": 900, "fill": "#4c481c"},
-    {"text": "博物馆", "box": [34, 45, 110, 61], "gap": 0.4, "font": "serif", "weight": 900, "fill": "#4c481c"}]},
+    {"erase": [18, 27, 124, 61], "ink": ["#4c481c", "#787450", "#302c10"], "near": 60, "grow": 2, "grain": 4, "fill": [{"tone": "#b4b4b4", "near": 55}]},
+    {"text": "自然历史", "box": [26, 27, 118, 43], "gap": 0.3, "font": "serif", "weight": 700, "fill": "#4c481c"},
+    {"text": "博物馆", "box": [34, 45, 110, 61], "gap": 0.4, "font": "serif", "weight": 700, "fill": "#4c481c"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_pisa.tga"]],
    "steps": [
-    {"erase": [4.0, 4.0, 86.0, 4.0, 86.0, 55.0, 81.5, 65.0, 75.0, 78.0, 74.0, 86.0, 70.0, 93.0, 4.0, 93.0], "fill": [{"tone": "#ffffff", "near": 20}, {"tone": "#f83434", "near": 40, "shape": [0.0, 0.0, 95.0, 0.0, 95.0, 46.0, 0.0, 54.8]}]},
-    {"erase": [5.0, 98.5, 59.0, 99.5, 59.0, 121.0, 5.0, 121.0], "fill": "#309c3c"},
-    {"text": "比萨", "quad": [11.0, 15.0, 76.0, 7.0, 78.0, 61.0, 15.0, 70.0], "stretch": 1.6, "squeeze": 1.6, "font": "thin", "fill": "#ffffff", "edge": ["#000000", 1.0], "shadow": ["#000000", 1.5, 1.5], "weight": 4},
+    {"erase": [4, 4, 84, 4, 84, 50, 80, 63, 77, 77, 76, 82, 74, 86, 70, 93, 4, 93], "fill": [{"tone": "#ffffff", "near": 30, "flat": true, "shape": [0, 0, 99, 0, 99, 128, 0, 128]}, {"tone": "#f83434", "near": 30, "flat": true, "shape": [0, 0, 95, 0, 95, 46, 0, 54.8]}]},
+    {"erase": [5.0, 98.5, 59.0, 99.5, 59.0, 121.0, 5.0, 121.0], "fill": "#30a23b"},
+    {"text": "比萨", "quad": [11.0, 15.0, 76.0, 7.0, 78.0, 61.0, 15.0, 70.0], "stretch": 1.6, "squeeze": 1.6, "font": "thin", "fill": "#ffffff", "edge": ["#000000", 1.0], "shadow": ["#000000", 1.5, 1.5], "weight": 1},
     {"text": "斜塔餐厅", "quad": [9.0, 78.0, 73.0, 70.0, 73.0, 83.0, 10.0, 92.0], "font": "comic", "fill": "#f02c34", "gap": 0.1},
-    {"text": "意大利风味", "quad": [7.0, 102.0, 58.0, 103.0, 58.0, 116.0, 7.0, 115.0], "font": "thin", "weight": 4, "fill": "#081008", "squeeze": 1.5}]},
+    {"text": "意大利风味", "quad": [7.0, 102.0, 58.0, 103.0, 58.0, 116.0, 7.0, 115.0], "font": "thin", "weight": 2, "fill": "#081008", "squeeze": 1.5}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_pizza.tga"]],
    "steps": [
     {"erase": [4, 1, 127, 21], "ink": ["#ffffff", "#e0a090"], "near": 80, "grow": 2},
@@ -1238,10 +1240,10 @@
     {"text": "警察局", "box": [132, 80, 186, 91], "gap": 0.4, "font": "serif", "weight": 900, "fill": "#3c2c10"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_police_alpha.tga"]],
    "steps": [
-    {"erase": [27.5, 20.5, 64, 15.5, 104.5, 20.5, 104, 43, 99, 41, 64, 32, 31, 41, 27.5, 43], "ink": ["#c0dcf0", "#90b0d0"], "near": 80, "grow": 2, "fill": [{"tone": "#20407c", "near": 40}]},
-    {"text": "警", "quad": [34, 21, 51, 18, 53, 34, 36, 38], "font": "sans", "weight": 900, "fill": "#d0e4f4"},
-    {"text": "察", "quad": [56, 17, 73, 17, 73, 33, 56, 33], "font": "sans", "weight": 900, "fill": "#d0e4f4"},
-    {"text": "局", "quad": [78, 18, 95, 21, 93, 38, 76, 34], "font": "sans", "weight": 900, "fill": "#d0e4f4"}]},
+    {"erase": [43.5, 18, 46, 16.9, 52, 16.1, 76, 16.1, 84, 17, 87, 18.2, 88.5, 22, 98, 29.5, 102, 32, 102, 42, 98, 42, 94, 41.8, 90, 39.9, 85, 37.9, 80, 36.9, 76, 35.9, 53, 35.9, 50, 36.9, 45, 37.9, 40, 39.9, 36, 41.8, 34, 43, 28.2, 43, 28.2, 32.5, 40.5, 23.5], "fill": [{"tone": "#24447c", "near": 32}]},
+    {"text": "警", "quad": [34, 21, 51, 18, 53, 34, 36, 38], "font": "sans", "weight": 650, "fill": "#d0e4f4"},
+    {"text": "察", "quad": [56, 17, 73, 17, 73, 33, 56, 33], "font": "sans", "weight": 650, "fill": "#d0e4f4"},
+    {"text": "局", "quad": [78, 18, 95, 21, 93, 38, 76, 34], "font": "sans", "weight": 650, "fill": "#d0e4f4"}]},
   {"textures": [["art:Art/library/area_specific/_textures/so_sign_private_02.tga"]],
    "steps": [
     {"erase": [1, 1, 63, 31], "fill": "#e8ece0"},
@@ -1304,8 +1306,8 @@
   {"textures": [["art:Art/library/area_specific/_textures/so_un_memorial_base.tga"]],
    "steps": [
     {"erase": [2, 73, 61, 109], "apart": [25, 10], "grow": 2},
-    {"text": "自然历史", "box": [6, 75, 58, 89], "gap": 0.2, "font": "serif", "weight": 900, "fill": "#e4e4e0", "edge": ["#8c8c8c", 0.7], "shadow": ["#686868", 0.9, 0.9]},
-    {"text": "博物馆", "box": [10, 92, 54, 107], "gap": 0.2, "font": "serif", "weight": 900, "fill": "#e4e4e0", "edge": ["#8c8c8c", 0.7], "shadow": ["#686868", 0.9, 0.9]}]},
+    {"text": "自然历史", "box": [6, 75, 58, 89], "gap": 0.2, "font": "serif", "weight": 700, "fill": "#e4e4e0", "edge": ["#8c8c8c", 0.7], "shadow": ["#686868", 0.9, 0.9]},
+    {"text": "博物馆", "box": [10, 92, 54, 107], "gap": 0.2, "font": "serif", "weight": 700, "fill": "#e4e4e0", "edge": ["#8c8c8c", 0.7], "shadow": ["#686868", 0.9, 0.9]}]},
   {"textures": [["art:Art/library/area_specific/_textures/t_roadmarkings_master_01.tga"]],
    "steps": [
     {"erase": [18, 0, 48, 64], "fill": "none"},
@@ -1325,13 +1327,13 @@
   {"textures": [["art:Art/library/area_specific/_textures/wo_tnt_crate_explosive_decal.tga"]],
    "steps": [
     {"erase": [12, 29, 53, 38], "ink": ["#000000"], "near": 110, "grow": 1},
-    {"text": "爆炸品", "box": [16, 28, 49, 39], "font": "sans", "weight": 900, "fill": "#180c04"}]},
+    {"text": "爆炸品", "box": [16, 28, 49, 39], "font": "sans", "weight": 700, "fill": "#180c04"}]},
   {"textures": [["art:Art/library/area_specific/_textures/wo_tnt_crate_logo.tga"]],
    "steps": [
     {"erase": [43, 34, 86, 42], "ink": ["#000000"], "near": 150, "grow": 1, "fill": "#fcac0c"},
-    {"erase": [43, 78, 86, 85], "ink": ["#000000"], "near": 150, "grow": 1, "fill": "#fcac0c"},
-    {"text": "！警告！", "box": [46, 34, 83, 42], "gap": 0.2, "font": "sans", "weight": 900, "fill": "#0c0c0c"},
-    {"text": "！警告！", "box": [46, 77.5, 83, 85.5], "gap": 0.2, "font": "sans", "weight": 900, "fill": "#0c0c0c"}]},
+    {"erase": [43, 77.5, 86, 77.5, 86, 85, 43, 85], "ink": ["#000000"], "near": 150, "grow": 1, "fill": "#fcac0c"},
+    {"text": "！警告！", "box": [46, 34, 83, 42], "gap": 0.2, "font": "sans", "weight": 700, "fill": "#0c0c0c"},
+    {"text": "！警告！", "box": [46, 77.5, 83, 85.5], "gap": 0.2, "font": "sans", "weight": 700, "fill": "#0c0c0c"}]},
   {"textures": [["art:Art/library/characters/civilian_boy1/skins/standard/comic_cover.tga"]],
    "steps": [
     {"erase": [66, 4, 127, 15], "fill": "#0c0804"},
@@ -1781,10 +1783,9 @@
   {"textures": [["art:Art/library/vehicles/taxi/skins/standard/veh_taxi.tga"]],
    "copies": ["art:Art/library/vehicles/taxi_night/skins/standard/veh_taxi.tga"],
    "steps": [
-    {"erase": [101, 223, 132, 240], "ink": ["#302000", "#806000"], "near": 70, "grow": 1},
-    {"text": "爱国者", "box": [102, 223, 130, 232], "font": "sans", "weight": 900, "fill": "#201400"},
-    {"text": "出租车", "box": [102, 231.5, 130, 240.5], "font": "sans", "weight": 900, "fill": "#201400"},
-    {"erase": [208, 234, 243, 253], "fill": "#f0f0e8"},
-    {"text": "出租", "box": [210, 234, 240, 253], "gap": 0.2, "font": "serif", "weight": 900, "fill": "#101010"}]}
+    {"erase": [99, 224.3, 132, 224.3, 132, 235.6, 99, 235.6], "ink": ["#302000", "#806000"], "near": 70, "grow": 1},
+    {"text": "爱国者", "font": "sans", "weight": 700, "fill": "#201400", "gap": 0.05, "box": [101, 225.6, 130, 235.8]},
+    {"erase": [208.5, 236.5, 241.5, 236.5, 241.5, 248.6, 208.5, 248.6], "fill": [{"tone": "#f0f0e8", "near": 30}], "ink": ["#000000"], "near": 170, "grow": 1},
+    {"text": "出租", "gap": 0.2, "font": "serif", "weight": 700, "fill": "#101010", "box": [211, 235, 239, 250]}]}
  ]
 }

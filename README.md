@@ -3,12 +3,12 @@
 《自由力量》（Freedom Force，2002）Steam 版的简体中文汉化，同时整合了 Steam 社区流传的鼠标修复，并修正宽屏比例。
 
 > [!NOTE]
-> 目前是 0.1.10 测试版，还没有发布下载。0.1.1 已经能在游戏里启动并显示中文，这一版新增的影片字幕、图片和鼠标处理还等待在游戏里确认。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
+> 目前是 0.1.11 测试版，还没有发布下载。0.1.1 已经能在游戏里启动并显示中文，这一版新增的影片字幕、图片和鼠标处理还等待在游戏里确认。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
 
 ## 安装
 
 1. 从 Steam 安装游戏，启动一次英文版，确认能进主菜单，然后退出。
-2. 运行 `FreedomForce-zh-CN-0.1.10.exe`，确认游戏目录，点“安装”。装过旧版的点“更新”。
+2. 运行 `FreedomForce-zh-CN-0.1.11.exe`，确认游戏目录，点“安装”。装过旧版的点“更新”。
 3. 照常从 Steam 启动。
 
 安装全程不用联网，鼠标修复已经包含在汉化里。
@@ -70,7 +70,7 @@ python tools/redraw.py --game <游戏目录>
 pwsh -File tools/build_plugin.ps1
 python -m unittest discover -s tests
 python tests/test_engine.py --exe <修复包里的 fforce.exe> --game <游戏目录>
-python tools/build_installer.py --version 0.1.10 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
+python tools/build_installer.py --version 0.1.11 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
 ```
 
 游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。安装程序生成在 `dist`。
