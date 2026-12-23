@@ -22,6 +22,7 @@ A picture has these keys:
             tones for a ground of several flat colors with sharp borders: {"tone": color, "shape": polygon},
             the first one without a shape; each takes its shades from the pixels of its color around it.
             {"tone": color, "line": points, "width": width} draws a line of ink
+            and "flat": true fills a shape with the color itself
             "except": polygons that stay as they are
     stamp   polygon of the old picture that is put on top again, moved by "by": [dx, dy]
     text    the lettering; see Lettering below
@@ -105,6 +106,9 @@ def tones(picture, mask, parts):
             covers.append(np.ones((height, width)))
     result = np.zeros((height, width, 3))
     for n, part in enumerate(parts):
+        if "line" in part or part.get("flat"):
+            result += (color(part["tone"]) - result) * covers[n][..., None]
+            continue
         own = covers[n].copy()
         for later in covers[n + 1:]:
             own *= 1 - later
