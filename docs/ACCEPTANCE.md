@@ -4,7 +4,7 @@
 
 | 项目 | 值 |
 |---|---|
-| 安装程序 `FreedomForce-zh-CN-0.1.16.exe` | SHA-256 `44c05930be3b4091262e1eaca5d79471682c5918859129f58f0628f2c2873e80` |
+| 安装程序 `FreedomForce-zh-CN-0.1.16.exe` | SHA-256 `85f8653379a07aae97a5f14d19d121c6eb9795d002701e225ee2dfbfa57222d0` |
 | 插件 `dinput.dll` | SHA-256 `e1d62bc0b4cd18c3a5b2beaa9aa9179eb385fc1e5efecc56d09d094c14c836f7` |
 | `strings.dat` | SHA-256 `44f11b60c5684f321f53889199cb1707a01f1fee8c90a47e5552edd7f04a5c89` |
 | `captions.dat` | SHA-256 `7947f3712b83e06f78846d001a3d7d98556c8463adeca45dc1ce62d691f74bbb` |
