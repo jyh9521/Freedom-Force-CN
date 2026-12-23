@@ -25,7 +25,7 @@ A picture has these keys:
             {"tone": color, "line": points, "width": width} draws a line of ink
             and "flat": true fills a shape with the color itself
             "except": polygons that stay as they are
-    stamp   polygon of the old picture that is put on top again, moved by "by": [dx, dy]
+    stamp   polygon of the old picture that is put on top again, moved by "by": [dx, dy]; "flip": y turns it over at that row
     text    the lettering; see Lettering below
 """
 import argparse
@@ -33,6 +33,8 @@ import io
 import json
 import sys
 import zipfile
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -484,8 +486,9 @@ def compose(picture, step, old):
 def stamp(picture, step, old):
     height, width = picture.shape[:2]
     dx, dy = step.get("by", [0, 0])
+    turn = -1 if "flip" in step else 1
     part = old * polygon(step["stamp"], (width, height))[..., None]
-    part = cv2.warpAffine(part, np.float32([[1, 0, dx], [0, 1, dy]]), (width, height), flags=cv2.INTER_NEAREST)
+    part = cv2.warpAffine(part, np.float32([[1, 0, dx], [0, turn, dy + 2 * step.get("flip", 0)]]), (width, height), flags=cv2.INTER_NEAREST)
     top, below = part[..., 3:] / 255, picture[..., 3:] / 255
     alpha = top + below * (1 - top)
     mixed = (part[..., :3] * top + picture[..., :3] * below * (1 - top)) / np.maximum(alpha, 0.002)
@@ -515,6 +518,8 @@ def redraw(entry, game):
         else:
             compose(whole, step, old)
     if "parts" in entry:
+        if any("clear" in step for step in entry["steps"]):
+            sheet = np.zeros_like(sheet)
         for x, y, w, h, to_x, to_y in entry["parts"]:
             sheet[y:y + h, x:x + w] = whole[to_y:to_y + h, to_x:to_x + w]
         whole = sheet
@@ -534,6 +539,10 @@ def redraw(entry, game):
     return out
 
 
+def one(folder, entry):
+    return redraw(entry, Game(folder))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--game", type=Path, default=catalog.GAME)
@@ -541,13 +550,13 @@ def main():
     p.add_argument("--only", help="part of the name of the textures")
     p.add_argument("--preview", type=Path)
     a = p.parse_args()
-    game = Game(a.game)
     entries = json.loads((catalog.LOCALE / "images.json").read_text(encoding="utf-8"))["pictures"]
+    entries = [e for e in entries if not a.only or any(a.only in t for row in e["textures"] for t in row)]
     done = {}
-    for entry in entries:
-        if a.only and not any(a.only in t for row in entry["textures"] for t in row):
-            continue
-        for name, old, new in redraw(entry, game):
+    with ProcessPoolExecutor(8) as pool:
+        results = list(pool.map(partial(one, a.game), entries)) if len(entries) > 1 else [one(a.game, e) for e in entries]
+    for result in results:
+        for name, old, new in result:
             if name in done:
                 raise SystemExit("redraw: %s is described twice" % name)
             done[name] = old, new

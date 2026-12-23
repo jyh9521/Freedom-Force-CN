@@ -3,7 +3,8 @@
 usage: build_images.py [--game GAME_DIR] [--out DIR] [--preview PNG]
 
 Only the size of each picture and the places of its words are taken from the game. Every pixel of the
-result is drawn here, so the files hold no artwork of the game.
+result is drawn here, so the files hold no artwork of the game. The logo of the main menu is the finished
+drawing assets/logo.png, four times as wide and as high as the one it takes the place of.
 """
 import argparse
 import io
@@ -46,6 +47,8 @@ HEADINGS = {
     "loading/textures/loading.tga": ("正在载入", "……"),
 }
 ORIGINS = ("Eldiablo", "The_Bullet", "Eve", "Minute_Man", "Manowar", "The_Ant", "Mentor")
+ORIGIN_GAP = 145  # wide enough for the cut between the third and the fourth character
+LOGO = [UI + "mg_ff_team_main/textures/ff_logo_0%d.tga" % i for i in (1, 2)]  # left and right half
 SPLIT = ("Alchemiss", "Manbot")
 # Colors of the headings from top to bottom: place, red, green, blue
 RAMP = ((0, 0.15, 0.3, 0.45, 0.6, 0.75, 1), (255, 236, 200, 150, 100, 68, 50), (255, 248, 230, 205, 181, 164, 156), (255,) * 7)
@@ -143,6 +146,31 @@ def flat(size, mask, color, edge, alpha=True):
     return im
 
 
+def origin(old):
+    """The words "秘密起源", cut up like the original line.
+
+    The scenes show the three rows of the picture side by side as one line: the last row on the left, the
+    middle one next to it, the first one on the right. The words are drawn on that line and cut again.
+    """
+    size = (326, 28)
+    mask = lettering("秘密起源", (69.5, 0, 244.5, 28), size, 800, inset=2, gap=ORIGIN_GAP, face=fonts.TITLE)
+    line = grow(mask, 1)
+    sheet = {}
+    for key, drawn in (("ink", mask), ("edge", line)):
+        a = np.asarray(drawn)
+        if a[:, round(193.6 * SCALE):round(198 * SCALE)].any() or a[:, :72 * SCALE].any():
+            raise SystemExit("build_images: the words of the origin titles lie on a cut")
+        out = np.zeros((old.height * SCALE, old.width * SCALE), "uint8")
+        for left, right, dx, dy in ((74, 193.6, -71.9, 50.9), (198, 326, -198.1, 13.4)):
+            x0, x1, dx, dy = (round(v * SCALE) for v in (left, right, dx, dy))
+            out[dy:dy + a.shape[0], x0 + dx:min(x1 + dx, out.shape[1])] = a[:, x0:min(x1, out.shape[1] - dx)]
+        sheet[key] = Image.fromarray(out)
+    im = Image.composite(Image.new("RGB", old.size, (255, 242, 0)), Image.new("RGB", old.size), sheet["ink"].resize(old.size, Image.BOX))
+    if old.mode == "RGBA":
+        im.putalpha(sheet["edge"].resize(old.size, Image.BOX))
+    return im
+
+
 def ink(im):
     """Where a picture with yellow words on black, or with transparency, has its words."""
     a = np.asarray(im.convert("RGBA"), int)
@@ -175,10 +203,7 @@ def draw(game):
         for who in ORIGINS:
             name = CUT + who + "/textures/00_origin.tga"
             im = old(cut, name)
-            boxes = rows(ink(im), 3)
-            mask = ImageChops.lighter(lettering("起源", boxes[0], im.size, 800, inset=1, face=fonts.TITLE),
-                                     lettering("秘密", boxes[1], im.size, 800, inset=1, face=fonts.TITLE))
-            result[name] = im, flat(im.size, mask, (255, 242, 0), 1, alpha=im.mode == "RGBA")
+            result[name] = im, origin(im)
         for who in SPLIT:
             names = [CUT + who + "/textures/00_title%s.tga" % side for side in ("left", "right")]
             pair = [old(cut, n) for n in names]
@@ -210,6 +235,22 @@ def draw(game):
     return result
 
 
+def logo(game):
+    """Cut the drawing of the logo into the two textures that the main menu puts side by side."""
+    sheet = Image.open(catalog.ROOT / "assets/logo.png")
+    with zipfile.ZipFile(game / "Data/art.ff") as art:
+        halves = [Image.open(io.BytesIO(art.read(n))) for n in LOGO]
+    old = np.hstack([np.asarray(im.getchannel("A"), float) for im in halves])
+    if sheet.mode != "RGBA" or any(im.mode != "RGBA" for im in halves) or sheet.size != (old.shape[1] * 4, old.shape[0] * 4):
+        raise SystemExit("build_images: assets/logo.png has another format")
+    # The menu keeps its own shadow and TM sign, so the outline has to stay in its place.
+    new = np.asarray(sheet.getchannel("A").resize(old.shape[::-1], Image.BOX), float)
+    if np.abs(new - old).mean() > 2:
+        raise SystemExit("build_images: the outline of assets/logo.png is not in the place of the old one")
+    half = sheet.width // 2
+    return {n: sheet.crop((i * half, 0, (i + 1) * half, sheet.height)) for i, n in enumerate(LOGO)}
+
+
 def preview(pictures, path):
     x = y = line = 0
     sheet = Image.new("RGB", (1400, 2000), (120, 120, 120))
@@ -235,9 +276,11 @@ def main():
         if old.size != new.size or old.mode != new.mode:
             raise SystemExit("build_images: %s has another format" % name)
         save(new, a.out / "Data" / name)
+    for name, new in logo(a.game).items():
+        save(new, a.out / "Data" / name)
     if a.preview:
         preview(pictures, a.preview)
-    print("%d pictures" % len(pictures))
+    print("%d pictures" % (len(pictures) + len(LOGO)))
     return 0
 
 

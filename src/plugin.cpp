@@ -126,6 +126,25 @@ float __fastcall CameraAspect(void* cvar, void*, const char* name) {
     return value == NORMAL ? g_aspect : value;
 }
 
+// The camera hangs 300 units above the ground and the player moves it away by up to CAM_MAX_ZOOM more, 200 in
+// the game. Cut scenes set their distance without this limit. A mission that asks for less than 200 gets it.
+constexpr float FARTHEST = 200;
+int g_zoom = 500;  // 0 keeps the limit of the game
+
+float __fastcall CameraFarthest(void* cvar, void*, const char* name) {
+    const float limit = GameCvar(cvar, name);
+    return limit >= FARTHEST && limit < static_cast<float>(g_zoom) ? static_cast<float>(g_zoom) : limit;
+}
+
+// The limit of a mission would stay for all missions after it, so a new camera begins with that of the game.
+void __fastcall StartCamera(void* camera) {
+    constexpr char NAME[] = "CAM_MAX_ZOOM";
+    void* const cvars = reinterpret_cast<void*(__cdecl*)()>(0x4024D2)();
+    if (g_zoom && GameCvar(cvars, NAME) < FARTHEST)
+        reinterpret_cast<void(__thiscall*)(void*, const char*, float)>(0x40B5B0)(cvars, NAME, FARTHEST);
+    reinterpret_cast<void(__thiscall*)(void*)>(0x4BF57C)(camera);
+}
+
 // ---------------------------------------------------------------- fonts
 
 struct Glyph {
@@ -532,6 +551,8 @@ const Change CHANGES[] = {
     {0x4C63C4, Kind::Call, 0x40AEC0, P(OrbitSpeed)},
     {0x4BE146, Kind::Call, 0x40AEC0, P(CameraFov)},
     {0x4BE15A, Kind::Call, 0x40AEC0, P(CameraAspect)},
+    {0x4BF5DB, Kind::Call, 0x40AEC0, P(CameraFarthest)},
+    {0x4BE04F, Kind::Call, 0x4BF57C, P(StartCamera)},
     // pictures of figures in the interface, and turned parts of the interface
     {0x511C03, Kind::Address, 0x6A9828, &g_aspect},
     {0x5141D4, Kind::Address, 0x6A9828, &g_aspect},
@@ -734,6 +755,9 @@ void ReadSettings(HMODULE self) {
     g_captions = GetPrivateProfileIntW(L"Subtitles", L"Show", 1, path) != 0;
     g_speed = static_cast<int>(GetPrivateProfileIntW(L"Mouse", L"Speed", 100, path));
     if (g_speed > 1000) g_speed = 1000;
+    g_zoom = static_cast<int>(GetPrivateProfileIntW(L"Camera", L"MaxZoom", 500, path));
+    if (g_zoom < 0) g_zoom = 0;
+    if (g_zoom > 2000) g_zoom = 2000;  // the game draws nothing beyond 5000
     if (IsGame()) {
         wcscpy_s(g_log, path);
         wcscpy_s(wcsrchr(g_log, L'\\') + 1, 16, L"ffcn.log");

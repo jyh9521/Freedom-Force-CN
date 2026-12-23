@@ -492,6 +492,29 @@ int main(int argc, char** argv) {
     Check(std::fabs(**reinterpret_cast<float**>(0x5141D4) - 0.5625f) < 1e-5f && std::fabs(**reinterpret_cast<float**>(0x514194) - 1.7777778f) < 1e-5f,
         "turned parts of the interface use the proportions of the screen");
     Check(*reinterpret_cast<float*>(0x6A9828) == 0.75f, "the shared constant 0.75 is untouched");
+    // the farthest distance of the camera, and a new camera after a mission with a limit of its own
+    const auto farthest = reinterpret_cast<Read>(0x4BF5DB + 5 + *reinterpret_cast<DWORD*>(0x4BF5DC));
+    cvar = 200;
+    Check(farthest(nullptr, "CAM_MAX_ZOOM") == 500, "the camera can go farther away");
+    cvar = 185;
+    Check(farthest(nullptr, "CAM_MAX_ZOOM") == 185, "a mission can keep the camera near");
+    cvar = 900;
+    Check(farthest(nullptr, "CAM_MAX_ZOOM") == 900, "a farther distance of the player stays");
+    static BYTE camera[0x100];
+    static int interpreter;
+    *reinterpret_cast<void**>(0x71A5C4) = &interpreter;
+    BYTE* const writer = reinterpret_cast<BYTE*>(0x40B5B0);  // mov eax, [esp+8]; mov [cvar], eax; ret 8
+    const BYTE WRITER[4] = {0x8B, 0x44, 0x24, 0x08};
+    std::memcpy(writer, WRITER, 4);
+    writer[4] = 0xA3;
+    *reinterpret_cast<float**>(writer + 5) = &cvar;
+    writer[9] = 0xC2; writer[10] = 8; writer[11] = 0;
+    using Start = void(__thiscall*)(void*);
+    const auto begin = reinterpret_cast<Start>(0x4BE04F + 5 + *reinterpret_cast<DWORD*>(0x4BE050));
+    cvar = 185;
+    begin(camera);
+    Check(cvar == 200 && *reinterpret_cast<float*>(camera + 0x20) == 500 && *reinterpret_cast<float*>(camera + 0x1C) == 200,
+        "a new camera forgets the limit of the mission before");
     const auto lines169 = Layout(font, "\xD6\xD0\xD6\xD0", 0.4f);
     Check(std::fabs((lines169[0].width - 0.1f) / (lines43[0].width - 0.1f) - 0.75f) < 0.01f, "letters keep their shape on a wide screen");
 

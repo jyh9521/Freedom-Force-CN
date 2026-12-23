@@ -3,12 +3,12 @@
 《自由力量》（Freedom Force，2002）Steam 版的简体中文汉化，同时整合了 Steam 社区流传的鼠标修复，并修正宽屏比例。
 
 > [!NOTE]
-> 目前是 0.1.15 测试版，还没有发布下载。0.1.1 已经能在游戏里启动并显示中文，这一版新增的影片字幕、图片和鼠标处理还等待在游戏里确认。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
+> 目前是 0.1.16 测试版，还没有发布下载。0.1.1 已经能在游戏里启动并显示中文，这一版新增的影片字幕、图片、镜头和鼠标处理还等待在游戏里确认。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
 
 ## 安装
 
 1. 从 Steam 安装游戏，启动一次英文版，确认能进主菜单，然后退出。
-2. 运行 `FreedomForce-zh-CN-0.1.15.exe`，确认游戏目录，点“安装”。装过旧版的点“更新”。
+2. 运行 `FreedomForce-zh-CN-0.1.16.exe`，确认游戏目录，点“安装”。装过旧版的点“更新”。
 3. 照常从 Steam 启动。
 
 安装全程不用联网，鼠标修复已经包含在汉化里。
@@ -38,6 +38,8 @@
 | 鼠标移动不正常，镜头自己转动 | 由汉化插件在内存里修正，不替换 `fforce.exe`；修复包里的 `d3d8.dll` 一并装上。指针速度与 Windows 桌面一致，可以用 `ffcn.ini` 里的 `Speed` 调快或调慢 |
 | 宽屏下画面被拉伸 | 由汉化插件修正：上下视野不变，左右看到更多，文字保持原来的字形比例。不需要再装帖子里的宽屏补丁。把 `ffcn.ini` 里的 `Widescreen` 改成 0 可以关闭 |
 
+另外，镜头能拉得比原版更远，默认开启。`ffcn.ini` 里的 `MaxZoom` 可以调整距离，改成 0 恢复原版。
+
 帖子里的其他建议，遇到时可以试试：
 
 - 没有声音时，在声音选项里把设备换成 DirectSound 或软件模拟。
@@ -49,7 +51,7 @@
 - 原版按单字节处理文本，只在空格处换行，字体也只有 224 个字符。插件在内存里让它接受 GB2312 双字节文本，并按中文规则换行。
 - 插件改动前会逐处核对程序代码，有一处不符就什么都不改。
 - 字体按原版的用途分开选，都是可以商用的开源字体：对白和界面用站酷快乐体配 Comic Relief，对应原版的漫画手写体；系统字体用 Fusion Pixel 像素字体；起源动画的片名用加粗倾斜的 Noto Sans SC。
-- 图片由脚本改画：先抹掉原来的字，按周围的色块、线条和渐变补全字下面的画面，再按原图的颜色、描边、投影、倾斜和排列写上中文。每张图的画法记在 [images.json](locales/zh-CN/images.json)，画面从玩家自己的游戏里读取，仓库和安装程序都不带原图。
+- 图片由脚本改画：先抹掉原来的字，按周围的色块、线条和渐变补全字下面的画面，再按原图的颜色、描边、投影、倾斜和排列写上中文。每张图的画法记在 [images.json](locales/zh-CN/images.json)，画面从玩家自己的游戏里读取，仓库和安装程序都不带原图。主菜单的标题徽标是重新绘制的高清版，见 [logo.png](assets/logo.png)。
 - 图片按原来的字形选字体，招牌、报纸、喷漆、手写便条和拟声词各用不同的字体。
 
 细节见[技术说明](TECHNICAL.md)。
@@ -67,10 +69,11 @@ python tools/build_text.py --game <游戏目录>
 python tools/build_subtitles.py --game <游戏目录>
 python tools/build_images.py --game <游戏目录>
 python tools/redraw.py --game <游戏目录>
+python tools/check_shown.py --game <游戏目录>
 pwsh -File tools/build_plugin.ps1
 python -m unittest discover -s tests
 python tests/test_engine.py --exe <修复包里的 fforce.exe> --game <游戏目录>
-python tools/build_installer.py --version 0.1.15 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
+python tools/build_installer.py --version 0.1.16 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
 ```
 
 游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。安装程序生成在 `dist`。
