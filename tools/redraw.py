@@ -17,6 +17,7 @@ A picture has these keys:
             surroundings, "grow" widens the place; "fill" is a color, "inpaint", "gradient" (even
             shades from edge to edge; lines and shapes next to it whose colors are in "avoid"
             do not count),
+            "snap" after "inpaint" brings each pixel to the nearest of these flat colors,
             "patches" (drawing, put together from pieces within "reach" that have
             no "ink" and none of the colors in "avoid"), "rows" or "columns" (blend between the two borders), "none", [dx, dy] to copy from there, or a list of
             tones for a ground of several flat colors with sharp borders: {"tone": color, "shape": polygon},
@@ -247,6 +248,10 @@ def erase(picture, step):
         if step.get("smooth"):
             soft = cv2.GaussianBlur(picture[..., :3], (0, 0), step["smooth"])
             picture[..., :3][mask] = soft[mask]
+        if "snap" in step:
+            flat = np.array([color(c) for c in step["snap"]])
+            soft = cv2.GaussianBlur(picture[..., :3], (0, 0), 1.0)[mask]
+            picture[..., :3][mask] = flat[np.linalg.norm(soft[:, None] - flat, axis=2).argmin(1)]
     if step.get("grain"):
         noise = np.random.default_rng(1).normal(0, step["grain"], (height, width, 1))
         picture[..., :3][mask] = np.clip(picture[..., :3] + noise, 0, 255)[mask]
