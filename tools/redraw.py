@@ -14,8 +14,14 @@ A picture has these keys:
     clear   start with an empty picture instead of the old one
     erase   polygon [x, y, ...]; "ink" takes away only pixels near one of these colors ("near" is the
             distance), "keep" the others, "apart": [size, difference] those that differ from their
-            surroundings, "grow" widens the place; "fill" is a color, "inpaint", "rows" or
-            "columns" (blend between the two borders), "none", or [dx, dy] to copy from there
+            surroundings, "grow" widens the place; "fill" is a color, "inpaint", "gradient" (even
+            shades from edge to edge; lines and shapes next to it whose colors are in "avoid"
+            do not count),
+            "patches" (drawing, put together from pieces within "reach" that have
+            no "ink" and none of the colors in "avoid"), "rows" or "columns" (blend between the two borders), "none", [dx, dy] to copy from there, or a list of
+            tones for a ground of several flat colors with sharp borders: {"tone": color, "shape": polygon},
+            the first one without a shape; each takes its shades from the pixels of its color around it.
+            "except": polygons that stay as they are
     stamp   polygon of the old picture that is put on top again, moved by "by": [dx, dy]
     text    the lettering; see Lettering below
 """
@@ -80,6 +86,109 @@ def near(rgb, inks, distance):
     return np.min([np.abs(rgb - color(i)).max(2) for i in inks], 0) <= distance
 
 
+def tones(picture, mask, parts):
+    """The ground below the lettering, put together from flat areas of color."""
+    height, width = mask.shape
+    covers = []
+    for part in parts:
+        if "shape" in part:
+            large = Image.new("L", (width * S, height * S))
+            points = [v * S for v in part["shape"]]
+            ImageDraw.Draw(large).polygon([tuple(points[i:i + 2]) for i in range(0, len(points), 2)], fill=255)
+            covers.append(np.asarray(large.resize((width, height), Image.BOX), float) / 255)
+        else:
+            covers.append(np.ones((height, width)))
+    result = np.zeros((height, width, 3))
+    for n, part in enumerate(parts):
+        own = covers[n].copy()
+        for later in covers[n + 1:]:
+            own *= 1 - later
+        source = (own > 0.99) & ~mask & (picture[..., 3] > 250) & near(picture[..., :3], [part["tone"]], part.get("near", 100))
+        shade, weight = color(part["tone"]) * 1e-6, 1e-6
+        for reach, share in ((3, 1), (10, 1e-2), (40, 1e-4)):  # the closest pixels count most
+            w = cv2.GaussianBlur(source.astype(float), (0, 0), reach) * share
+            shade = shade + cv2.GaussianBlur(picture[..., :3] * source[..., None], (0, 0), reach) * share
+            weight = weight + w[..., None]
+        cover = covers[n][..., None]
+        result = result * (1 - cover) + shade / weight * cover
+    return result
+
+
+def gradient(im, mask):
+    """Fill the mask with the smoothest shades that meet the picture at its border."""
+    ys, xs = np.nonzero(mask)
+    part = np.s_[max(0, ys.min() - 2):ys.max() + 3, max(0, xs.min() - 2):xs.max() + 3]
+    result, hole = im.astype("float32").copy(), mask[part][..., None]
+    known = result[part]
+    # start from ever wider averages of what is known, then let the shades settle
+    weight = (~hole).astype("float32")
+    total, amount = known * weight, weight[..., 0]
+    start, left = np.zeros_like(known), hole[..., 0].copy()
+    size = 3
+    while left.any():
+        sums, count = cv2.blur(total, (size, size)), cv2.blur(amount, (size, size))
+        now = left & (count > 1e-4)
+        start[now] = sums[now] / count[now][:, None]
+        left &= ~now
+        size = size * 2 + 1
+    now = np.where(hole, start, known)
+    kernel = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], "float32") / 4
+    for _ in range(3000):
+        now = np.where(hole, cv2.filter2D(now, -1, kernel, borderType=cv2.BORDER_REPLICATE), known)
+    result[part] = now
+    return result
+
+
+def patches(picture, mask, reach, size, letters):
+    """Continue the drawing around the mask into it with pieces of the drawing, strong lines first."""
+    half = size // 2
+    ys, xs = np.nonzero(mask)
+    pad = 2 * reach + size
+    top, left = max(0, ys.min() - pad), max(0, xs.min() - pad)
+    part = np.s_[top:ys.max() + pad + 1, left:xs.max() + pad + 1]
+    im = np.clip(picture[part][..., :3], 0, 255).astype("float32")
+    hole = mask[part].copy()
+    height, width = hole.shape
+    trust = (~hole).astype("float32")
+    # a piece may come from any place without a hole, without lettering and without transparency
+    usable = cv2.erode((~hole & ~letters[part] & (picture[part][..., 3] > 250)).astype("uint8"), np.ones((size, size), "uint8"), borderValue=0) > 0
+    im[hole] = 0
+    kernel = np.ones((3, 3), "uint8")
+    while hole.any():
+        grey = im.mean(2)
+        inside = cv2.dilate(hole.astype("uint8"), kernel) > 0
+        slope = np.hypot(cv2.Sobel(grey, cv2.CV_32F, 1, 0), cv2.Sobel(grey, cv2.CV_32F, 0, 1))
+        slope[inside] = 0
+        rank = cv2.blur(trust, (size, size)) * (cv2.dilate(slope, np.ones((size, size), "uint8")) + 40)
+        front = hole & (cv2.dilate((~hole).astype("uint8"), kernel) > 0)
+        y, x = np.unravel_index(np.argmax(np.where(front, rank, -1)), rank.shape)
+        y, x = min(max(y, half), height - half - 1), min(max(x, half), width - half - 1)
+        spot = np.s_[y - half:y + half + 1, x - half:x + half + 1]
+        known = (~hole[spot]).astype("float32")
+        far = reach
+        while True:  # look farther away when everything nearby is lettering
+            y0, x0 = max(half, y - far), max(half, x - far)
+            y1, x1 = min(height - half, y + far + 1), min(width - half, x + far + 1)
+            if usable[y0:y1, x0:x1].any():
+                break
+            if far > height + width:
+                raise SystemExit("redraw: nothing to continue the drawing with")
+            far *= 2
+        window = im[y0 - half:y1 + half, x0 - half:x1 + half]
+        cost = cv2.matchTemplate(window, im[spot], cv2.TM_SQDIFF, mask=np.repeat(known[..., None], 3, 2))
+        gy, gx = np.mgrid[y0:y1, x0:x1]
+        cost = np.where(usable[y0:y1, x0:x1], cost / max(1, known.sum()) + 0.5 * np.hypot(gy - y, gx - x), np.inf)
+        v, u = np.unravel_index(np.argmin(cost), cost.shape)
+        piece = im[y0 + v - half:y0 + v + half + 1, x0 + u - half:x0 + u + half + 1].copy()
+        new = hole[spot].copy()
+        im[spot][new] = piece[new]
+        trust[spot][new] = trust[spot][~new].mean() * 0.9 if (~new).any() else 0
+        hole[spot] = False
+    result = picture[..., :3].copy()
+    result[part][mask[part]] = im[mask[part]]
+    return result
+
+
 def erase(picture, step):
     """Take lettering out of the picture (height, width, RGBA as float)."""
     height, width = picture.shape[:2]
@@ -93,15 +202,27 @@ def erase(picture, step):
         kernel, difference = step["apart"]
         im = np.clip(picture[..., :3], 0, 255).astype("uint8")
         mask = mask & (np.abs(cv2.medianBlur(im, kernel).astype(float) - picture[..., :3]).max(2) > difference)
+    for points in step.get("except", []):
+        mask = mask & ~polygon(points, (width, height))
     if step.get("grow"):
         mask = cv2.dilate(mask.astype("uint8"), disc(step["grow"])) > 0
         mask &= area
     fill = step.get("fill", "inpaint")
     if fill == "none":
         picture[mask] = 0
+    elif isinstance(fill, list) and isinstance(fill[0], dict):
+        picture[mask, :3] = tones(picture, mask, fill)[mask]
     elif isinstance(fill, list):
         moved = np.roll(picture, (-fill[1], -fill[0]), (0, 1))
         picture[mask] = moved[mask]
+    elif fill == "gradient":
+        beside = cv2.dilate(mask.astype("uint8"), disc(6)) > 0
+        other = near(picture[..., :3], step["avoid"], step.get("near", 60)) if "avoid" in step else mask
+        picture[mask, :3] = gradient(picture[..., :3], mask | beside & other)[mask]
+    elif fill == "patches":
+        picture[..., :3] = patches(
+            picture, mask, step.get("reach", 45), step.get("piece", 9),
+            near(picture[..., :3], step.get("ink", []) + step.get("avoid", ["#ff00ff"]), step.get("near", 60)))
     elif fill.startswith("#"):
         picture[mask, :3] = color(fill)
     elif fill in ("rows", "columns"):
