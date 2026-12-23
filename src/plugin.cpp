@@ -183,9 +183,9 @@ bool __fastcall InitFont(Font* font, void*, const char* path, bool fixed) {
     int index = 0;
     while (index < 5 && g_fonts[index] != font) ++index;
     if (index == 5) return GameInit(font, path, fixed);
-    const char* own = index < 2 ? "library\\interface_elements\\font_zh_large.tga"
-        : index == 3 ? "library\\interface_elements\\font_zh_status.tga"
-                     : "library\\interface_elements\\font_zh_small.tga";
+    const char* own = index < 2 ? "Art\\library\\interface_elements\\font_zh_large.tga"
+        : index == 3 ? "Art\\library\\interface_elements\\font_zh_status.tga"
+                     : "Art\\library\\interface_elements\\font_zh_small.tga";
     g_slots[index] = {};
     if (!GameInit(font, own, false)) return GameInit(font, path, fixed);
     UpdateAspect();

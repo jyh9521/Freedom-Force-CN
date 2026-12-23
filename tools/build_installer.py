@@ -19,6 +19,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import fonts
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "src/installer"
 WORK = ROOT / "build/installer"
@@ -127,7 +129,8 @@ def main():
         (WORK / "d3d8.dll").write_bytes(z.read("d3d8.dll"))
         fixed = sha(z.read("fforce.exe"))
     licenses = b"d3d8.dll: d3d8to9, https://github.com/crosire/d3d8to9\r\n\r\n" + (ROOT / "assets/licenses/d3d8to9.txt").read_bytes()
-    licenses += b"\r\n\r\nLetters in Data/Art: LXGW Marker Gothic\r\n\r\n" + (ROOT / "build/fonts/OFL.txt").read_bytes()
+    for name in fonts.LICENSES:
+        licenses += b"\r\n\r\nLetters in Data/Art: %s\r\n\r\n" % name.encode() + fonts.license_path(fonts.FONT_DIR, name).read_bytes()
     (WORK / "licenses.txt").write_bytes(licenses)
     files = {"ffcn-licenses.txt": WORK / "licenses.txt", "dinput.dll": ROOT / "build/bin/dinput.dll", "ffcn.ini": ROOT / "assets/ffcn.ini", "d3d8.dll": WORK / "d3d8.dll"}
     for path in sorted(PACKAGE.rglob("*")):

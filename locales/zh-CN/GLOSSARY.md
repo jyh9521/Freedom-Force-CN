@@ -40,9 +40,11 @@
 | Praetor | 执政官 |
 | ice queen | 冰后 |
 | ice trooper | 冰霜兵 |
-| cold warrior | 寒冰战士 |
+| cold warrior / ice warrior | 寒冰战士 |
+| frost warrior | 冰霜战士 |
 | darkman | 暗影人 |
-| clone | 克隆体、克隆人 |
+| clone | 克隆 |
+| duplicate | 复制 |
 | mech man | 机械人 |
 | bacchite | 酒神信女 |
 | sylph | 仙灵 |
@@ -95,11 +97,12 @@
 | character points (CP) | 角色点 |
 | experience (XP) | 经验 |
 | energy points (EP) | 能量点、能量 |
-| hit points (HP) | 生命值 |
+| hit points | 生命值 |
+| HP | 生命 |
 | hero point | 英雄点 |
-| squad / team | 小队 / 队伍 |
+| squad / team | 小队 / 队伍、队员、队友、突击队、各位（招呼众人） |
 | attribute / stat | 特性 / 属性 |
-| power | 能力 |
+| power | 能力（技能）、力量（叙事）、能量（机器供能） |
 | intensity | 强度 |
 | overpower | 超载 |
 | knockback | 击退 |
@@ -111,7 +114,7 @@
 | hypnosis | 催眠 |
 | irradiate | 辐照 |
 | acid burn | 酸蚀 |
-| freeze / blind / stun | 冰冻 / 失明 / 眩晕 |
+| freeze / blind / stun | 冰冻、冻结、冻住 / 失明 / 眩晕 |
 | danger room | 危险训练室 |
 | mission briefing | 任务简报 |
 | database | 资料库 |

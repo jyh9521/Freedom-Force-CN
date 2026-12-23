@@ -3,8 +3,8 @@
 usage: build_font.py [--fonts DIR] [--out DIR] [--preview FILE]
 
 Three sheets are written to OUT/Data/Art/library/interface_elements, and font_table.h to OUT.
-The large and the small sheet share one layout; the small one has half the size. The third sheet is
-white and holds only the characters of the status window.
+The large and the small sheet share one layout; the small one has half the size. They take the place of
+the comic font. The third sheet is white, has the size of the small one, and replaces the system font.
 """
 import argparse
 import json
@@ -29,8 +29,9 @@ GAP = 3
 TOP = 2  # rows kept for the markers that the game's own reader looks for
 SIZE = (4096, 2048)
 MARKERS = 224
-STATUS_SIZE = (1024, 512)
-STATUS_KEYS = ("STATUS_", "TEXTBOX_LOADSTATUS")
+LATIN = 46  # size of the comic letters beside the Chinese characters
+SMALL_CAPS = 0.9  # the comic font has small capitals in place of the lower-case letters
+PIXEL_EM = 48  # four units for each pixel of the pixel font
 ASCII = [chr(c) for c in range(0x21, 0x7F)]
 
 
@@ -41,13 +42,49 @@ def targets():
                 yield e["id"], e["target"]
 
 
-def layout(chars, font, size):
+class Comic:
+    """Chinese characters and letters come from two fonts."""
+
+    em = EM
+
+    def __init__(self, folder, divide=1):
+        self.divide = divide
+        self.chinese = ImageFont.truetype(str(folder / fonts.COMIC), EM / divide)
+        self.letters = ImageFont.truetype(str(folder / fonts.COMIC_LATIN), LATIN / divide)
+        self.small = ImageFont.truetype(str(folder / fonts.COMIC_LATIN), LATIN * SMALL_CAPS / divide)
+
+    def pick(self, ch):
+        """Return the font and the character that stand for `ch`."""
+        if ord(ch) > 0x7F:
+            return self.chinese, ch
+        return (self.small, ch.upper()) if ch.islower() else (self.letters, ch)
+
+    def length(self, ch):
+        font, shown = self.pick(ch)
+        return font.getlength(shown) * self.divide
+
+
+class Pixel:
+    em = PIXEL_EM
+
+    def __init__(self, folder, divide=1):
+        self.divide = divide
+        self.font = ImageFont.truetype(str(folder / fonts.SYSTEM), PIXEL_EM / divide)
+
+    def pick(self, ch):
+        return self.font, ch
+
+    def length(self, ch):
+        return self.font.getlength(ch) * self.divide
+
+
+def layout(chars, face, size):
     """Return [(char, code, x, y, advance)] on the large scale."""
     x, y, result = 0, TOP, []
     for ch in chars:
         data = text.encode(ch)
         code = data[0] if len(data) == 1 else data[0] << 8 | data[1]
-        width = EM if len(data) == 2 else max(2, round(font.getlength(ch) / 2 + 0.49) * 2)
+        width = face.em if len(data) == 2 else max(2, round(face.length(ch) / 2 + 0.49) * 2)
         width += width & 1
         step = width + GAP + (width + GAP) % 2
         if x + step > size[0]:
@@ -59,13 +96,14 @@ def layout(chars, font, size):
     return result
 
 
-def draw(places, path, size, divide):
-    font = ImageFont.truetype(str(path), EM / divide)
+def draw(places, face, size):
+    divide = face.divide
     sheet = Image.new("L", (size[0] // divide, size[1] // divide))
     pen = ImageDraw.Draw(sheet)
     for ch, _, x, y, width in places:
-        left = x + (width - font.getlength(ch) * divide) / 2
-        pen.text((left / divide, (y + BASELINE) / divide), ch, font=font, fill=255, anchor="ls")
+        font, shown = face.pick(ch)
+        left = x + (width - face.length(ch)) / 2
+        pen.text((left / divide, (y + BASELINE) / divide), shown, font=font, fill=255, anchor="ls")
     return np.asarray(sheet)
 
 
@@ -93,35 +131,37 @@ def main():
     p.add_argument("--table", type=Path, default=ROOT / "build" / "font_table.h")
     p.add_argument("--preview", type=Path)
     a = p.parse_args()
-    path = a.fonts / fonts.TEXT_FONT
-    font = ImageFont.truetype(str(path), EM)
     from fontTools.ttLib import TTFont
-    known = TTFont(str(path)).getBestCmap()
-
-    every = list(targets())
-    chars = ASCII + sorted({c for _, t in every for c in t if ord(c) > 0x7F})
-    status = ASCII + sorted({c for k, t in every if k.startswith(STATUS_KEYS) for c in t if ord(c) > 0x7F})
-    lost = [c for c in chars if ord(c) not in known]
-    if lost:
-        raise SystemExit("build_font: the font has no %s" % "".join(lost))
+    chinese = sorted({c for _, t in targets() for c in t if ord(c) > 0x7F})
+    for name, wanted in ((fonts.COMIC, chinese), (fonts.COMIC_LATIN, ASCII), (fonts.SYSTEM, ASCII + chinese)):
+        known = TTFont(str(a.fonts / name)).getBestCmap()
+        lost = [c for c in wanted if ord(c) not in known]
+        if lost:
+            raise SystemExit("build_font: %s has no %s" % (name, "".join(lost)))
 
     folder = a.out / FOLDER
     folder.mkdir(parents=True, exist_ok=True)
-    main_places, status_places = layout(chars, font, SIZE), layout(status, font, STATUS_SIZE)
-    large = draw(main_places, path, SIZE, 1)
+    chars = ASCII + chinese
+    main_places = layout(chars, Comic(a.fonts), SIZE)
+    status_places = layout(chars, Pixel(a.fonts), SIZE)
+    large = draw(main_places, Comic(a.fonts), SIZE)
+    status = draw(status_places, Pixel(a.fonts, 2), SIZE)
     (folder / "font_zh_large.tga").write_bytes(tga(large, 0))
-    (folder / "font_zh_small.tga").write_bytes(tga(draw(main_places, path, SIZE, 2), 0))
-    (folder / "font_zh_status.tga").write_bytes(tga(draw(status_places, path, STATUS_SIZE, 1), 255))
+    (folder / "font_zh_small.tga").write_bytes(tga(draw(main_places, Comic(a.fonts, 2), SIZE), 0))
+    (folder / "font_zh_status.tga").write_bytes(tga(status, 255))
     head = ["// Written by tools/build_font.py.", "#pragma once", "",
             "struct GlyphPlace { unsigned short code, x, y, width; };", "",
             "constexpr float SHEET_W = %d.0f, SHEET_H = %d.0f;" % SIZE,
-            "constexpr float STATUS_W = %d.0f, STATUS_H = %d.0f;" % STATUS_SIZE,
+            "constexpr float STATUS_W = %d.0f, STATUS_H = %d.0f;" % SIZE,
             "constexpr float CELL_H = %d.0f, LINE_H = %d.0f, SPACE_W = %d.0f;" % (CELL, ROW, EM // 3 + 1), ""]
     a.table.parent.mkdir(parents=True, exist_ok=True)
     a.table.write_text("\n".join(head + table("SHEET", main_places) + table("STATUS_SHEET", status_places)), encoding="ascii")
     if a.preview:
-        Image.fromarray(255 - large).save(a.preview)
-    print("%d characters, %d on the status sheet" % (len(chars), len(status)))
+        view = Image.new("L", (1400, 900), 255)
+        view.paste(Image.fromarray(255 - large[:600, :1400]), (0, 0))
+        view.paste(Image.fromarray(255 - status[:300, :1400]), (0, 600))
+        view.save(a.preview)
+    print("%d characters" % len(chars))
 
 
 if __name__ == "__main__":

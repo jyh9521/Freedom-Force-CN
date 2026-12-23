@@ -36,6 +36,7 @@ def main():
         z.writestr("Art/library/packed.tga", b"packed" * 100)
     (folder / "Data/Art/library").mkdir(parents=True)
     (folder / "Data/Art/library/both.tga").write_bytes(b"loose")
+    shutil.copytree(ROOT / "build/package/Data/Art", folder / "Data/Art", dirs_exist_ok=True)
     lines = []
     for name in catalog.NAMES:
         data = json.loads((catalog.LOCALE / (name + ".json")).read_text(encoding="utf-8"))
@@ -48,6 +49,8 @@ def main():
                          stdout=subprocess.PIPE, timeout=300)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     print(run.stdout.decode("gb2312", "replace").replace("\r\n", "\n"))
+    if run.returncode:
+        print("exit code %#x" % (run.returncode & 0xFFFFFFFF))
     return run.returncode
 
 

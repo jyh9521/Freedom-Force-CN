@@ -7,6 +7,8 @@
 // key, a tab and the expected GB2312 text. QUAD_FILE receives the rectangles of the longest text, for
 // tools/render_quads.py. FOLDER holds Data with the installed files, and the current folder is set to it.
 #include <windows.h>
+#include <intrin.h>
+#include <algorithm>
 
 #include <cmath>
 #include <cstdio>
@@ -53,8 +55,28 @@ int Restart() {
     return static_cast<int>(code);
 }
 
+int g_alerts;
+void __cdecl Alert(const char* text, const char* detail, int) {
+    ++g_alerts;
+    std::printf("  the game reports: %s, %s\n", text, detail);
+}
+
+LONG WINAPI Crash(EXCEPTION_POINTERS* e) {
+    std::printf("FAIL crash %08lX at %p, address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress,
+        reinterpret_cast<void*>(e->ExceptionRecord->ExceptionInformation[1]));
+    HMODULE where = nullptr;
+    char name[MAX_PATH] = "";
+    GetModuleHandleExA(6, static_cast<const char*>(e->ExceptionRecord->ExceptionAddress), &where);
+    GetModuleFileNameA(where, name, MAX_PATH);
+    std::printf("  in %s +%lX\n", name, static_cast<DWORD>(reinterpret_cast<BYTE*>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<BYTE*>(where)));
+    const auto stack = reinterpret_cast<const DWORD*>(e->ContextRecord->Esp);
+    for (int i = 0, n = 0; i < 400 && n < 12; ++i)
+        if (stack[i] > 0x401000 && stack[i] < 0x6A9000) { std::printf("  [%d] %08lX\n", i, stack[i]); ++n; }
+    ExitProcess(4);
+}
+
 void __stdcall Missing() {
-    std::printf("FAIL the game called a function that is not connected\n");
+    std::printf("FAIL the game called a function that is not connected, from %p\n", _ReturnAddress());
     ExitProcess(3);
 }
 
@@ -91,29 +113,16 @@ bool Load(const std::vector<char>& file) {
 // ---------------------------------------------------------------- stand-ins for objects of the engine
 
 struct Font {
-    BYTE head[0x5C];
+    void* methods;
+    void* texture;
+    void* property;
+    BYTE head[0x50];
     float scaleX, scaleY;
 };
 #define FIELD(object, offset, type) (*reinterpret_cast<type*>(reinterpret_cast<BYTE*>(object) + (offset)))
 
-float g_widths[5][224], g_corners[5][224][2], g_spans[5][224];
 Font g_font[5];
 Font* g_list[5];
-int g_loaded;
-std::string g_paths;
-
-// CFont::init without a renderer: it only provides the arrays.
-bool __fastcall FakeInit(Font* font, void*, const char* path, bool) {
-    const int i = g_loaded++;
-    g_paths += path;
-    g_paths += ' ';
-    FIELD(font, 0x30, float*) = g_widths[i];
-    FIELD(font, 0x34, float*) = FIELD(font, 0x38, float*) = g_widths[i] + 224;
-    FIELD(font, 0x40, void*) = g_corners[i];
-    FIELD(font, 0x50, float*) = g_spans[i];
-    font->scaleX = font->scaleY = 1;
-    return true;
-}
 
 struct Renderer {
     void** methods;
@@ -255,18 +264,16 @@ bool GoodLines(const std::vector<Line>& lines, const std::string& text, float ri
 }  // namespace
 
 int main(int argc, char** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc != 7) return 2;
     if (!GetEnvironmentVariableA("ENGINE_HOST_CHILD", nullptr, 0)) return Restart();
+    SetUnhandledExceptionFilter(Crash);
     SetDllDirectoryA(argv[2]);
     if (!Load(ReadAll(argv[1]))) {
         std::printf("FAIL the executable cannot be placed\n");
         return 1;
     }
-    // Replace CFont::init and Standard.dll's message box, which are not under test.
-    auto jump = reinterpret_cast<BYTE*>(0x569004);
-    jump[0] = 0xE9;
-    *reinterpret_cast<DWORD*>(jump + 1) = reinterpret_cast<DWORD>(FakeInit) - 0x569009;
-
+    *reinterpret_cast<void**>(0x6A9510) = reinterpret_cast<void*>(Alert);
     char path[MAX_PATH];
     GetFullPathNameA(argv[3], MAX_PATH, path, nullptr);
     const HMODULE plugin = LoadLibraryA(path);
@@ -283,6 +290,29 @@ int main(int argc, char** argv) {
     Check(refused && !memcmp(before.data(), reinterpret_cast<void*>(0x401000), before.size()), "an unknown executable is left alone");
     Check(apply() != FALSE, "the known executable is changed");
 
+    // Start the file system and the picture reader the way the game does, after the set-up of its global objects.
+    *reinterpret_cast<DWORD*>(0x72B664) = *reinterpret_cast<DWORD*>(0x72B668) = 0xFFFFFFFF;
+    reinterpret_cast<void(__cdecl*)(DWORD, DWORD)>(0x64DC6E)(0x6F230C, 0x6F2310);
+    reinterpret_cast<void(__cdecl*)(DWORD, DWORD)>(0x64DC6E)(0x6EA000, 0x6F2308);
+    SetCurrentDirectoryA(argv[6]);
+    using Assign = Text*(__thiscall*)(Text*, const char*, int);
+    const auto assign = reinterpret_cast<Assign>(0x4015F7);
+    Text here{}, none{}, data{}, extension{};
+    assign(&here, argv[6], static_cast<int>(strlen(argv[6])));
+    assign(&none, "", 0);
+    assign(&data, "Data", 4);
+    assign(&extension, ".ff", 3);
+    void* files = nullptr;
+    using Create = void*(__cdecl*)(void**, Text*, Text*);
+    (*reinterpret_cast<Create*>(0x6A94D0))(&files, &here, &none);
+    using InitPath = void(__thiscall*)(void*, Text*, Text*);
+    (*reinterpret_cast<InitPath*>(0x6A94F0))(files, &data, &extension);
+    static BYTE reader_[0x2E8];
+    reinterpret_cast<void*(__thiscall*)(void*)>(0x640DB0)(reader_);
+    FIELD(reader_, 0x2E0, void*) = **reinterpret_cast<void***>(0x6A94F4);
+    FIELD(reader_, 0x2E4, void*) = **reinterpret_cast<void***>(0x6A94C4);
+    *reinterpret_cast<void**>(0x727B84) = reader_;
+
     static void* methods[32];
     methods[0x54 / 4] = reinterpret_cast<void*>(RendererWidth);
     methods[0x58 / 4] = reinterpret_cast<void*>(RendererHeight);
@@ -292,27 +322,29 @@ int main(int argc, char** argv) {
 
     for (int i = 0; i < 5; ++i) g_list[i] = g_font + i;
     *reinterpret_cast<Font***>(0x7220D4) = g_list;
+    bool good = true;
     const DWORD sites[5] = {0x51B2C4, 0x51B2EA, 0x51B331, 0x51B3DA, 0x51B378};
     for (int i = 0; i < 5; ++i) {
         const DWORD target = sites[i] + 5 + *reinterpret_cast<DWORD*>(sites[i] + 1);
         using Init = bool(__thiscall*)(Font*, const char*, bool);
         reinterpret_cast<Init>(target)(g_list[i], "original.tga", i == 3);
+        good = good && g_list[i]->texture && g_list[i]->property;
     }
-    Check(g_paths.find("original") == std::string::npos && g_loaded == 5, "all five fonts use the new sheets");
+    Check(good && !g_alerts, "the game loads the new sheets for all five fonts");
 
     Font* const font = g_list[2];
     font->scaleX = font->scaleY = 0.5f;
     const float one = Measure(font, "\xD6\xD0"), ten = Measure(font, "\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0\xD6\xD0");
     Check(one > 0.015f && one < 0.02f && std::fabs(ten - 10 * one) < 1e-5f, "a Chinese character is measured once");
 
-    int texts = 0, bad = 0, broken = 0;
+    int texts = 0, bad = 0, broken = 0, solid = 0;
     std::string longest;
     std::string file;
     struct Entry { char kind; std::string key, text; };
     std::vector<Entry> entries;
     {
-        const auto data = ReadAll(argv[4]);
-        file.assign(data.begin(), data.end());
+        const auto bytes = ReadAll(argv[4]);
+        file.assign(bytes.begin(), bytes.end());
     }
     for (size_t at = 0; at < file.size();) {
         size_t end = file.find('\n', at);
@@ -327,7 +359,14 @@ int main(int argc, char** argv) {
             const auto lines = Layout(font, text, width);
             ++texts;
             broken += lines.size() > 1;
-            if (!GoodLines(lines, text, 0.1f + width, why)) {
+            // A Latin word that is wider than the line cannot be broken, in the original game either.
+            float word = 0;
+            for (size_t i = 0, n; i < text.size(); i += n + 1) {
+                for (n = 0; i + n < text.size() && text[i + n] > ' '; ++n) {}
+                if (n) word = (std::max)(word, Measure(font, text.substr(i, n).c_str()));
+            }
+            solid += word > width;
+            if (!GoodLines(lines, text, word > width ? 1.0f : 0.1f + width, why)) {
                 if (bad++ < 5) {
                     std::printf("  %s (width %.2f): %s\n", why.c_str(), width, text.c_str());
                     for (const auto& l : lines) std::printf("    [%s] %.4f\n", l.text.c_str(), l.width);
@@ -335,7 +374,7 @@ int main(int argc, char** argv) {
             }
         }
     }
-    std::printf("  %d layouts, %d with more than one line, %d wrong\n", texts, broken, bad);
+    std::printf("  %d layouts, %d with more than one line, %d with a word wider than the line, %d wrong\n", texts, broken, solid, bad);
     Check(broken > 0 && !bad, "every text is broken into lines correctly");
 
     {
@@ -347,6 +386,15 @@ int main(int argc, char** argv) {
         Check(std::fabs(end - 0.1f - Measure(font, text.c_str())) < 0.002f, "a label is as wide as it is measured");
         Check(quad[3] - quad[0] > 0.015f && g_uv[4 * 4 + 1][0] > g_uv[4 * 4][0] && g_vertices[5 * 4 + 1][0] - g_vertices[5 * 4][0] < 1e-4f,
             "the first byte draws the character and the second one nothing");
+        bool shown = true;
+        for (Font* f : g_list) {
+            f->scaleX = f->scaleY = 0.5f;
+            Label(f, "?", 4, -1);
+            const float mark[2] = {g_uv[0][0], g_uv[0][1]};
+            Label(f, "\xD6\xD0", 4, -1);
+            shown = shown && (g_uv[0][0] != mark[0] || g_uv[0][1] != mark[1]);
+        }
+        Check(shown, "every font has Chinese characters");
         Label(font, text, room, 0.12f);
         bool finite = true, inside = true;
         for (int i = 0; i < room * 4; ++i) {
@@ -392,21 +440,6 @@ int main(int argc, char** argv) {
     }
 
     {
-        // Start the file system and the language loader the way the game does.
-        SetCurrentDirectoryA(argv[6]);
-        using Assign = Text*(__thiscall*)(Text*, const char*, int);
-        const auto assign = reinterpret_cast<Assign>(0x4015F7);
-        Text here{}, none{}, data{}, extension{};
-        assign(&here, argv[6], static_cast<int>(strlen(argv[6])));
-        assign(&none, "", 0);
-        assign(&data, "Data", 4);
-        assign(&extension, ".ff", 3);
-        void* files = nullptr;
-        using Create = void*(__cdecl*)(void**, Text*, Text*);
-        (*reinterpret_cast<Create*>(0x6A94D0))(&files, &here, &none);
-        using InitPath = void(__thiscall*)(void*, Text*, Text*);
-        (*reinterpret_cast<InitPath*>(0x6A94F0))(files, &data, &extension);
-
         // One picture is in the archive and beside it, another one only in the archive.
         const HMODULE standard = GetModuleHandleA("Standard.dll");
         const auto open = reinterpret_cast<void**(__thiscall*)(void*, void**, Text*, int)>(GetProcAddress(standard,
@@ -465,5 +498,5 @@ int main(int argc, char** argv) {
     }
 
     std::printf("%d failed\n", g_failed);
-    return g_failed ? 1 : 0;
+    TerminateProcess(GetCurrentProcess(), g_failed ? 1 : 0);  // without the game's own cleaning up
 }

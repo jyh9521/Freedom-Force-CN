@@ -15,8 +15,8 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 import catalog
+import fonts
 
-FONT = catalog.ROOT / "build/fonts/LXGWMarkerGothic-Regular.ttf"
 UI = "Art/library/interface_scenes/"
 CUT = "Art/library/cut_scenes/"
 SCALE = 4
@@ -47,6 +47,8 @@ HEADINGS = {
 }
 ORIGINS = ("Eldiablo", "The_Bullet", "Eve", "Minute_Man", "Manowar", "The_Ant", "Mentor")
 SPLIT = ("Alchemiss", "Manbot")
+# Colors of the headings from top to bottom: place, red, green, blue
+RAMP = ((0, 0.15, 0.3, 0.45, 0.6, 0.75, 1), (255, 236, 200, 150, 100, 68, 50), (255, 248, 230, 205, 181, 164, 156), (255,) * 7)
 NOTES = {
     "Law/textures/LAW_8_soon.tga": "很快……",
     "Law/textures/LAW_9_later.tga": "稍后……",
@@ -67,18 +69,27 @@ def rows(mask, count):
     return result
 
 
-def lettering(word, box, size, weight, slant=0.18, inset=0):
-    """Mask, SCALE times as large as the picture, of a word that fills `box` as well as its shape allows."""
+def lettering(word, box, size, weight, slant=0.18, inset=0, gap=70, face=fonts.COMIC):
+    """Mask, SCALE times as large as the picture, of a word that fills `box` as well as its shape allows.
+
+    `gap` is the widest space between characters, in 400ths of their size.
+    `weight` is the added thickness of the strokes, or the weight of a font that has several.
+    """
     left, top, right, bottom = (v * SCALE for v in box)
     left, top, right, bottom = left + inset * SCALE, top + inset * SCALE, right - inset * SCALE, bottom - inset * SCALE
     high = bottom - top
-    font = ImageFont.truetype(str(FONT), 400)
+    font = ImageFont.truetype(str(fonts.FONT_DIR / face), 400)
+    if face == fonts.TITLE:
+        font.set_variation_by_axes([weight])
+        weight = 0
     glyphs = []
     for c in word:
         im = Image.new("L", (560, 560))
         ImageDraw.Draw(im).text((80, 60), c, 255, font, stroke_width=weight, stroke_fill=255)
         x0, _, x1, _ = im.getbbox()
-        glyphs.append(im.crop((x0, 0, x1, 560)))
+        im = im.crop((x0, 0, x1, 560))
+        # beside characters the dots are closed up, which leaves the characters more room
+        glyphs.append(im.resize((im.width * 6 // 10, 560), Image.LANCZOS) if c == "…" and set(word) != {"…"} else im)
     ys = [g.getbbox() for g in glyphs]
     y0, y1 = min(b[1] for b in ys), max(b[3] for b in ys)
     if set(word) == {"…"}:
@@ -86,12 +97,12 @@ def lettering(word, box, size, weight, slant=0.18, inset=0):
     lean = round((y1 - y0) * slant)
     room = (right - left) / high * (y1 - y0) - lean  # width in font units when the height is filled
     total = sum(g.width for g in glyphs)
-    gap = 30 if len(glyphs) < 2 else min(70, max(16, (room - total) / (len(glyphs) - 1)))
-    line = Image.new("L", (round(total + gap * (len(glyphs) - 1)) + lean, y1 - y0))
+    space = 30 if len(glyphs) < 2 else min(gap, max(16, (room - total) / (len(glyphs) - 1)))
+    line = Image.new("L", (round(total + space * (len(glyphs) - 1)) + lean, y1 - y0))
     x = 0
     for g in glyphs:
         line.paste(g.crop((0, y0, g.width, y1)), (round(x), 0))
-        x += g.width + gap
+        x += g.width + space
     line = line.transform(line.size, Image.AFFINE, (1, slant, -lean, 0, 1, 0), Image.BICUBIC)
     factor = min((right - left) / line.width, high / line.height)
     wide = min((right - left) / line.width, factor * 1.2)
@@ -110,14 +121,14 @@ def heading(old, words):
     size = old.size
     result = Image.new("RGBA", size)
     for word, box in zip(words, rows(np.asarray(old.getchannel("A")), len(words))):
-        inset = 1 if set(word) == {"…"} else 4
-        mask = lettering(word, box, size, 10, inset=inset)
-        edge = grow(mask, 2.5).filter(ImageFilter.GaussianBlur(SCALE / 2))
+        inset = 1 if set(word) == {"…"} else 3
+        mask = lettering(word, box, size, 5, slant=0.25, inset=inset, gap=24)
+        edge = grow(mask, 3).filter(ImageFilter.GaussianBlur(SCALE / 2))
         shadow = ImageChops.offset(grow(mask, 2), 2 * SCALE, 3 * SCALE).filter(ImageFilter.GaussianBlur(2 * SCALE))
         alpha = ImageChops.lighter(edge, shadow.point(lambda v: v * 6 // 10)).resize(size, Image.BOX)
         inner = np.asarray(mask.resize(size, Image.BOX), float)[..., None] / 255
-        y = np.clip((np.arange(size[1]) - box[1] - 6) / max(1, box[3] - box[1] - 14), 0, 1)[:, None]
-        blue = np.array([245, 250, 255]) * (1 - y) + np.array([40, 135, 255]) * y
+        y = np.clip((np.arange(size[1]) - box[1] - 4) / max(1, box[3] - box[1] - 12), 0, 1)
+        blue = np.stack([np.interp(y, RAMP[0], c) for c in RAMP[1:]], 1)
         colors = (inner * blue[:, None, :]).round().astype("uint8")
         layer = Image.fromarray(np.dstack([colors, np.asarray(alpha)]), "RGBA")
         result = Image.alpha_composite(result, layer)
@@ -165,7 +176,8 @@ def draw(game):
             name = CUT + who + "/textures/00_origin.tga"
             im = old(cut, name)
             boxes = rows(ink(im), 3)
-            mask = ImageChops.lighter(lettering("起源", boxes[0], im.size, 8, inset=1), lettering("秘密", boxes[1], im.size, 8, inset=1))
+            mask = ImageChops.lighter(lettering("起源", boxes[0], im.size, 800, inset=1, face=fonts.TITLE),
+                                     lettering("秘密", boxes[1], im.size, 800, inset=1, face=fonts.TITLE))
             result[name] = im, flat(im.size, mask, (255, 242, 0), 1, alpha=im.mode == "RGBA")
         for who in SPLIT:
             names = [CUT + who + "/textures/00_title%s.tga" % side for side in ("left", "right")]
@@ -176,7 +188,7 @@ def draw(game):
                 whole.paste(im.convert("RGBA"), (i * im.width, 0))
             top, bottom = rows(ink(whole), 2)
             box = (top[0], top[1], top[2], (top[3] + bottom[3]) // 2)
-            mask = lettering("秘密起源", box, size, 8, inset=3)
+            mask = lettering("秘密起源", box, size, 800, inset=3, face=fonts.TITLE)
             new = flat(size, mask, (255, 242, 0), 3, alpha=pair[0].mode == "RGBA")
             for i, (n, im) in enumerate(zip(names, pair)):
                 result[n] = im, new.crop((i * im.width, 0, (i + 1) * im.width, im.height))
@@ -189,7 +201,7 @@ def draw(game):
             paper = tuple(int(v) for v in np.median(a[..., :3][light], 0))
             new = Image.new("RGB", im.size)
             ImageDraw.Draw(new).rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=paper)
-            mask = lettering(word, box, im.size, 6, slant=0.1, inset=max(3, (box[3] - box[1]) // 7))
+            mask = lettering(word, box, im.size, 0, slant=0.15, inset=max(3, (box[3] - box[1]) // 7))
             new.paste((0, 0, 0), (0, 0), mask.resize(im.size, Image.BOX))
             if im.mode == "RGBA":
                 # the frame around the paper is opaque as well; outside of it the picture stays transparent
