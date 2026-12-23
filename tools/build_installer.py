@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+import build_font
 import catalog
 import fonts
 
@@ -156,6 +157,9 @@ def main():
     inputs = json.loads((ROOT / "inputs.json").read_text(encoding="utf-8"))["files"]
     if sha(a.fix.read_bytes()) != inputs["freedom_force_mouse_fix.zip"]["sha256"]:
         raise SystemExit("build_installer: the mouse fix is not the expected file")
+    old = build_font.problems(ROOT / "build/bin/dinput.dll", PACKAGE)
+    if old:
+        raise SystemExit("build_installer: run build_font.py and then build_plugin.ps1 again: " + "; ".join(old))
     WORK.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(a.fix) as z:
         (WORK / "d3d8.dll").write_bytes(z.read("d3d8.dll"))

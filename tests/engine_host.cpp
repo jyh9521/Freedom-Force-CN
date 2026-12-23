@@ -5,7 +5,8 @@
 // The sections of the executable are placed at their usual address and only the few libraries that the
 // tested functions need are connected. Each line of TEXT_FILE is "s" or "c" for strings or captions, the
 // key, a tab and the expected GB2312 text. QUAD_FILE receives the rectangles of the longest text, for
-// tools/render_quads.py. FOLDER holds Data with the installed files, and the current folder is set to it.
+// tools/render_quads.py. QUAD_FILE.chars receives, for each of the five fonts, the place on the sheet of every
+// character that the texts use. FOLDER holds Data with the installed files, and the current folder is set to it.
 #include <windows.h>
 #include <intrin.h>
 #include <algorithm>
@@ -425,6 +426,30 @@ int main(int argc, char** argv) {
             shown = shown && (g_uv[0][0] != mark[0] || g_uv[0][1] != mark[1]);
         }
         Check(shown, "every font has Chinese characters");
+        std::vector<unsigned short> codes;
+        for (const auto& e : entries) {
+            for (size_t i = 0; i < e.text.size(); ++i) {
+                const unsigned char c = static_cast<unsigned char>(e.text[i]);
+                if (High(e.text[i]) && i + 1 < e.text.size()) codes.push_back(static_cast<unsigned short>(c << 8 | static_cast<unsigned char>(e.text[++i])));
+                else if (c > ' ') codes.push_back(c);
+            }
+        }
+        std::sort(codes.begin(), codes.end());
+        codes.erase(std::unique(codes.begin(), codes.end()), codes.end());
+        FILE* out;
+        if (fopen_s(&out, (std::string(argv[5]) + ".chars").c_str(), "wb")) return 1;
+        for (Font* f : g_list) {
+            for (const unsigned short code : codes) {
+                std::string letter;
+                if (code > 0xFF) letter += static_cast<char>(code >> 8);
+                letter += static_cast<char>(code & 0xFF);
+                Label(f, letter, 4, -1);
+                const float place[4] = {g_uv[3][0], g_uv[3][1], g_uv[1][0], g_uv[1][1]};
+                fwrite(&code, sizeof code, 1, out);
+                fwrite(place, sizeof place, 1, out);
+            }
+        }
+        fclose(out);
         Label(font, text, room, 0.12f);
         bool finite = true, inside = true;
         for (int i = 0; i < room * 4; ++i) {

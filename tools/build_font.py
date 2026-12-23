@@ -107,6 +107,41 @@ def draw(places, face, size):
     return np.asarray(sheet)
 
 
+def single(ch, face, whole):
+    """Draw one character alone, as large as its place on the sheet. `whole` is the face of the large scale."""
+    places = layout([ch], whole, SIZE)
+    _, _, x, y, width = places[0]
+    d = face.divide
+    return draw(places, face, (width + 2 * d, y + CELL))[y // d:, x // d:(x + width) // d]
+
+
+def read_tga(path):
+    """The opacity of a sheet, the top row first."""
+    data = path.read_bytes()
+    w, h = struct.unpack_from("<HH", data, 12)
+    return np.frombuffer(data, np.uint8, w * h * 4, 18).reshape(h, w, 4)[::-1, :, 3]
+
+
+def characters():
+    return ASCII + sorted({c for _, t in targets() for c in t if ord(c) > 0x7F})
+
+
+def problems(plugin, package, folder=fonts.FONT_DIR):
+    """Compare a compiled plug-in and the sheets of a package with the translation as it is now."""
+    code, result = plugin.read_bytes(), []
+    comic, pixel = (layout(characters(), face(folder), SIZE) for face in (Comic, Pixel))
+    for name, places in (("comic", comic), ("system", pixel)):
+        rows = b"".join(struct.pack("<4H", *p[1:]) for p in sorted(places, key=lambda p: p[1]))
+        if rows not in code:
+            result.append("%s does not have the places of the %s font" % (plugin.name, name))
+    for name, places, face in (("large", comic, Comic(folder)), ("small", comic, Comic(folder, 2)), ("status", pixel, Pixel(folder, 2))):
+        drawn = draw(places, face, SIZE).copy()
+        drawn[0] = 0
+        if not np.array_equal(drawn, read_tga(package / FOLDER / ("font_zh_%s.tga" % name))):
+            result.append("font_zh_%s.tga is out of date" % name)
+    return result
+
+
 def tga(alpha, shade):
     h, w = alpha.shape
     pixels = np.zeros((h, w, 4), np.uint8)
@@ -132,7 +167,8 @@ def main():
     p.add_argument("--preview", type=Path)
     a = p.parse_args()
     from fontTools.ttLib import TTFont
-    chinese = sorted({c for _, t in targets() for c in t if ord(c) > 0x7F})
+    chars = characters()
+    chinese = chars[len(ASCII):]
     for name, wanted in ((fonts.COMIC, chinese), (fonts.COMIC_LATIN, ASCII), (fonts.SYSTEM, ASCII + chinese)):
         known = TTFont(str(a.fonts / name)).getBestCmap()
         lost = [c for c in wanted if ord(c) not in known]
@@ -141,7 +177,6 @@ def main():
 
     folder = a.out / FOLDER
     folder.mkdir(parents=True, exist_ok=True)
-    chars = ASCII + chinese
     main_places = layout(chars, Comic(a.fonts), SIZE)
     status_places = layout(chars, Pixel(a.fonts), SIZE)
     large = draw(main_places, Comic(a.fonts), SIZE)
