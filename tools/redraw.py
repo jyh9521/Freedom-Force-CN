@@ -21,6 +21,7 @@ A picture has these keys:
             no "ink" and none of the colors in "avoid"), "rows" or "columns" (blend between the two borders), "none", [dx, dy] to copy from there, or a list of
             tones for a ground of several flat colors with sharp borders: {"tone": color, "shape": polygon},
             the first one without a shape; each takes its shades from the pixels of its color around it.
+            {"tone": color, "line": points, "width": width} draws a line of ink
             "except": polygons that stay as they are
     stamp   polygon of the old picture that is put on top again, moved by "by": [dx, dy]
     text    the lettering; see Lettering below
@@ -91,10 +92,14 @@ def tones(picture, mask, parts):
     height, width = mask.shape
     covers = []
     for part in parts:
-        if "shape" in part:
+        if "shape" in part or "line" in part:
             large = Image.new("L", (width * S, height * S))
-            points = [v * S for v in part["shape"]]
-            ImageDraw.Draw(large).polygon([tuple(points[i:i + 2]) for i in range(0, len(points), 2)], fill=255)
+            points = [v * S for v in part.get("shape") or part["line"]]
+            points = [tuple(points[i:i + 2]) for i in range(0, len(points), 2)]
+            if "shape" in part:
+                ImageDraw.Draw(large).polygon(points, fill=255)
+            else:
+                ImageDraw.Draw(large).line(points, fill=255, width=round(part["width"] * S), joint="curve")
             covers.append(np.asarray(large.resize((width, height), Image.BOX), float) / 255)
         else:
             covers.append(np.ones((height, width)))
