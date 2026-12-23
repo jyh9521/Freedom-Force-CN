@@ -1,0 +1,233 @@
+"""Draw the Chinese versions of the pictures that contain words.
+
+usage: build_images.py [--game GAME_DIR] [--out DIR] [--preview PNG]
+
+Only the size of each picture and the places of its words are taken from the game. Every pixel of the
+result is drawn here, so the files hold no artwork of the game.
+"""
+import argparse
+import io
+import sys
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+import catalog
+
+FONT = catalog.ROOT / "build/fonts/LXGWMarkerGothic-Regular.ttf"
+UI = "Art/library/interface_scenes/"
+CUT = "Art/library/cut_scenes/"
+SCALE = 4
+
+# Words from top to bottom. An empty word leaves its place blank.
+HEADINGS = {
+    "layer2/resistances/textures/resistances.tga": ("抗性", "玩家"),
+    "layer2/player/textures/player.tga": ("抗性", "玩家"),
+    "layer2/skin/textures/skin.tga": ("皮肤",),
+    "layer2/attributes/textures/attributes.tga": ("一种特性", "特性"),
+    "layer2/select_an_attribute/textures/an_attributes.tga": ("一种特性", "特性"),
+    "layer2/cost/textures/cost.tga": ("花费",),
+    "layer2/characters/textures/characters.tga": ("角色", "材质"),
+    "layer2/material/textures/material.tga": ("角色", "材质"),
+    "layer2/select_a_power/textures/a_power.tga": ("一种能力", "一个模型"),
+    "layer2/select_a_mesh/textures/a_mesh.tga": ("一种能力", "一个模型"),
+    "layer2/session_name/textures/name.tga": ("会话", "名称"),
+    "layer2/session_name/textures/session.tga": ("会话", "名称"),
+    "layer2/name/textures/name.tga": ("会话", "名称"),
+    "layer2/select/textures/select.tga": ("选择",),
+    "layer2/select_a_power/textures/select.tga": ("选择",),
+    "layer2/select_an_attribute/textures/select.tga": ("选择",),
+    "layer2/select_a_mesh/textures/select.tga": ("选择",),
+    "layer2/stats/textures/stats.tga": ("属性",),
+    "layer2/select_your_squad/textures/select_your_squad.tga": ("小队", "选择你的……"),
+    "load/textures/loading.tga": ("正在载入", "……"),
+    "loading/textures/loading.tga": ("正在载入", "……"),
+}
+ORIGINS = ("Eldiablo", "The_Bullet", "Eve", "Minute_Man", "Manowar", "The_Ant", "Mentor")
+SPLIT = ("Alchemiss", "Manbot")
+NOTES = {
+    "Law/textures/LAW_8_soon.tga": "很快……",
+    "Law/textures/LAW_9_later.tga": "稍后……",
+    "Mentor/textures/08_later.tga": "稍后……",
+}
+
+
+def rows(mask, count):
+    """Boxes of `count` lines of words in a mask, top to bottom."""
+    used = np.flatnonzero((mask > 96).any(1))
+    parts = [p for p in np.split(used, np.flatnonzero(np.diff(used) > 1) + 1) if len(p) > 2]
+    if len(parts) != count:
+        raise SystemExit("build_images: found %d lines, expected %d" % (len(parts), count))
+    result = []
+    for p in parts:
+        columns = np.flatnonzero((mask[p[0]:p[-1] + 1] > 96).any(0))
+        result.append((int(columns[0]), int(p[0]), int(columns[-1]) + 1, int(p[-1]) + 1))
+    return result
+
+
+def lettering(word, box, size, weight, slant=0.18, inset=0):
+    """Mask, SCALE times as large as the picture, of a word that fills `box` as well as its shape allows."""
+    left, top, right, bottom = (v * SCALE for v in box)
+    left, top, right, bottom = left + inset * SCALE, top + inset * SCALE, right - inset * SCALE, bottom - inset * SCALE
+    high = bottom - top
+    font = ImageFont.truetype(str(FONT), 400)
+    glyphs = []
+    for c in word:
+        im = Image.new("L", (560, 560))
+        ImageDraw.Draw(im).text((80, 60), c, 255, font, stroke_width=weight, stroke_fill=255)
+        x0, _, x1, _ = im.getbbox()
+        glyphs.append(im.crop((x0, 0, x1, 560)))
+    ys = [g.getbbox() for g in glyphs]
+    y0, y1 = min(b[1] for b in ys), max(b[3] for b in ys)
+    if set(word) == {"…"}:
+        y0, y1 = ys[0][1], ys[0][3]
+    lean = round((y1 - y0) * slant)
+    room = (right - left) / high * (y1 - y0) - lean  # width in font units when the height is filled
+    total = sum(g.width for g in glyphs)
+    gap = 30 if len(glyphs) < 2 else min(70, max(16, (room - total) / (len(glyphs) - 1)))
+    line = Image.new("L", (round(total + gap * (len(glyphs) - 1)) + lean, y1 - y0))
+    x = 0
+    for g in glyphs:
+        line.paste(g.crop((0, y0, g.width, y1)), (round(x), 0))
+        x += g.width + gap
+    line = line.transform(line.size, Image.AFFINE, (1, slant, -lean, 0, 1, 0), Image.BICUBIC)
+    factor = min((right - left) / line.width, high / line.height)
+    wide = min((right - left) / line.width, factor * 1.2)
+    line = line.resize((max(1, round(line.width * wide)), max(1, round(line.height * factor))), Image.LANCZOS)
+    mask = Image.new("L", (size[0] * SCALE, size[1] * SCALE))
+    mask.paste(line, (round((left + right - line.width) / 2), round((top + bottom - line.height) / 2)))
+    return mask
+
+
+def grow(mask, pixels):
+    return mask.filter(ImageFilter.MaxFilter(2 * round(pixels * SCALE) + 1)) if pixels else mask
+
+
+def heading(old, words):
+    """White to blue letters with a black edge and a soft shadow, as in the original headings."""
+    size = old.size
+    result = Image.new("RGBA", size)
+    for word, box in zip(words, rows(np.asarray(old.getchannel("A")), len(words))):
+        inset = 1 if set(word) == {"…"} else 4
+        mask = lettering(word, box, size, 10, inset=inset)
+        edge = grow(mask, 2.5).filter(ImageFilter.GaussianBlur(SCALE / 2))
+        shadow = ImageChops.offset(grow(mask, 2), 2 * SCALE, 3 * SCALE).filter(ImageFilter.GaussianBlur(2 * SCALE))
+        alpha = ImageChops.lighter(edge, shadow.point(lambda v: v * 6 // 10)).resize(size, Image.BOX)
+        inner = np.asarray(mask.resize(size, Image.BOX), float)[..., None] / 255
+        y = np.clip((np.arange(size[1]) - box[1] - 6) / max(1, box[3] - box[1] - 14), 0, 1)[:, None]
+        blue = np.array([245, 250, 255]) * (1 - y) + np.array([40, 135, 255]) * y
+        colors = (inner * blue[:, None, :]).round().astype("uint8")
+        layer = Image.fromarray(np.dstack([colors, np.asarray(alpha)]), "RGBA")
+        result = Image.alpha_composite(result, layer)
+    return result
+
+
+def flat(size, mask, color, edge, alpha=True):
+    """Letters in one color with a black edge."""
+    im = Image.composite(Image.new("RGB", size, color), Image.new("RGB", size), mask.resize(size, Image.BOX))
+    if alpha:
+        im.putalpha(grow(mask, edge).resize(size, Image.BOX))
+    return im
+
+
+def ink(im):
+    """Where a picture with yellow words on black, or with transparency, has its words."""
+    a = np.asarray(im.convert("RGBA"), int)
+    return np.minimum(a[..., 3], a[..., :3].max(2))
+
+
+def save(im, path):
+    """Uncompressed TGA that starts at the bottom, like the game's own files."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    w, h = im.size
+    data = np.asarray(im)[::-1]
+    channels = data.shape[2]
+    order = [2, 1, 0] + ([3] if channels == 4 else [])
+    head = bytes([0, 0, 2] + [0] * 9) + w.to_bytes(2, "little") + h.to_bytes(2, "little") + bytes([8 * channels, 8 if channels == 4 else 0])
+    path.write_bytes(head + data[..., order].tobytes())
+
+
+def draw(game):
+    """Return {path: (original, new picture)}."""
+    with zipfile.ZipFile(game / "Data/art.ff") as art, zipfile.ZipFile(game / "Data/cutscenes.ff") as cut:
+        def old(archive, name):
+            im = Image.open(io.BytesIO(archive.read(name)))
+            im.load()
+            return im
+
+        result = {}
+        for name, words in HEADINGS.items():
+            im = old(art, UI + name)
+            result[UI + name] = im, heading(im, words)
+        for who in ORIGINS:
+            name = CUT + who + "/textures/00_origin.tga"
+            im = old(cut, name)
+            boxes = rows(ink(im), 3)
+            mask = ImageChops.lighter(lettering("起源", boxes[0], im.size, 8, inset=1), lettering("秘密", boxes[1], im.size, 8, inset=1))
+            result[name] = im, flat(im.size, mask, (255, 242, 0), 1, alpha=im.mode == "RGBA")
+        for who in SPLIT:
+            names = [CUT + who + "/textures/00_title%s.tga" % side for side in ("left", "right")]
+            pair = [old(cut, n) for n in names]
+            size = (pair[0].width * 2, pair[0].height)
+            whole = Image.new("RGBA", size)
+            for i, im in enumerate(pair):
+                whole.paste(im.convert("RGBA"), (i * im.width, 0))
+            top, bottom = rows(ink(whole), 2)
+            box = (top[0], top[1], top[2], (top[3] + bottom[3]) // 2)
+            mask = lettering("秘密起源", box, size, 8, inset=3)
+            new = flat(size, mask, (255, 242, 0), 3, alpha=pair[0].mode == "RGBA")
+            for i, (n, im) in enumerate(zip(names, pair)):
+                result[n] = im, new.crop((i * im.width, 0, (i + 1) * im.width, im.height))
+        for name, word in NOTES.items():
+            im = old(cut, CUT + name)
+            a = np.asarray(im.convert("RGBA"), int)
+            light = a[..., :3].sum(2) > 450
+            ys, xs = np.flatnonzero(light.any(1)), np.flatnonzero(light.any(0))
+            box = (int(xs[0]), int(ys[0]), int(xs[-1]) + 1, int(ys[-1]) + 1)
+            paper = tuple(int(v) for v in np.median(a[..., :3][light], 0))
+            new = Image.new("RGB", im.size)
+            ImageDraw.Draw(new).rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=paper)
+            mask = lettering(word, box, im.size, 6, slant=0.1, inset=max(3, (box[3] - box[1]) // 7))
+            new.paste((0, 0, 0), (0, 0), mask.resize(im.size, Image.BOX))
+            if im.mode == "RGBA":
+                # the frame around the paper is opaque as well; outside of it the picture stays transparent
+                new.putalpha(im.getchannel("A").point(lambda v: 255 if v > 127 else 0))
+            result[CUT + name] = im, new
+    return result
+
+
+def preview(pictures, path):
+    x = y = line = 0
+    sheet = Image.new("RGB", (1400, 2000), (120, 120, 120))
+    for old, new in pictures.values():
+        if x + old.width * 2 + 16 > sheet.width:
+            x, y, line = 0, y + line + 8, 0
+        for im in (old.convert("RGBA"), new.convert("RGBA")):
+            sheet.paste(im, (x, y), im)
+            x += im.width + 4
+        x += 12
+        line = max(line, old.height)
+    sheet.crop((0, 0, sheet.width, y + line)).save(path)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--game", type=Path, default=catalog.GAME)
+    p.add_argument("--out", type=Path, default=catalog.ROOT / "build" / "package")
+    p.add_argument("--preview", type=Path)
+    a = p.parse_args()
+    pictures = draw(a.game)
+    for name, (old, new) in pictures.items():
+        if old.size != new.size or old.mode != new.mode:
+            raise SystemExit("build_images: %s has another format" % name)
+        save(new, a.out / "Data" / name)
+    if a.preview:
+        preview(pictures, a.preview)
+    print("%d pictures" % len(pictures))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

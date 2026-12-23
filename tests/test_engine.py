@@ -10,6 +10,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +31,11 @@ def main():
     shutil.copytree(a.game / "Data/Lang/English", folder / "Data/Lang/English")
     shutil.copy(a.game / "Data/Lang/English/speech.dat", folder / "Data/Lang/Chinese/speech.dat")
     shutil.copy(a.game / "Data/lang.ff", folder / "Data/lang.ff")
+    with zipfile.ZipFile(folder / "Data/art.ff", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("Art/library/both.tga", b"packed" * 100)
+        z.writestr("Art/library/packed.tga", b"packed" * 100)
+    (folder / "Data/Art/library").mkdir(parents=True)
+    (folder / "Data/Art/library/both.tga").write_bytes(b"loose")
     lines = []
     for name in catalog.NAMES:
         data = json.loads((catalog.LOCALE / (name + ".json")).read_text(encoding="utf-8"))

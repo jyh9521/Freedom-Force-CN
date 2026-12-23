@@ -29,6 +29,10 @@
       "origin": "Steam 讨论帖里的宽屏修复",
       "url": "https://bold-sunset-b561.fgsfds-3dd.workers.dev/superheater/freedom_force_widescreen.zip",
       "sha256": "62fb277979d41fe416640f9da8b03f2b8d413f3bca89b918ab4e53e4bc8728f5"
+    },
+    "Data/cutscenes.ff": {
+      "origin": "Steam 版",
+      "sha256": "9b534025b3c94545320f53b25219519a9c2cb8a042f2fc39335b6dfed79ae4b6"
     }
   }
 }

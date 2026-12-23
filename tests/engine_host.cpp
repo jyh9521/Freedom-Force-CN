@@ -407,6 +407,23 @@ int main(int argc, char** argv) {
         using InitPath = void(__thiscall*)(void*, Text*, Text*);
         (*reinterpret_cast<InitPath*>(0x6A94F0))(files, &data, &extension);
 
+        // One picture is in the archive and beside it, another one only in the archive.
+        const HMODULE standard = GetModuleHandleA("Standard.dll");
+        const auto open = reinterpret_cast<void**(__thiscall*)(void*, void**, Text*, int)>(GetProcAddress(standard,
+            "?openRead@CFileFactory@ig@@QAE?AV?$TRefPointer@VCStream@ig@@@2@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z"));
+        const char* const pictures[] = {"Art/library/both.tga", "Art/library/packed.tga"};
+        char first[2][7] = {};
+        for (int i = 0; i < 2; ++i) {
+            Text name{};
+            assign(&name, pictures[i], static_cast<int>(strlen(pictures[i])));
+            void* stream = nullptr;
+            if (open) open(files, &stream, &name, 0);
+            using ReadBytes = unsigned(__thiscall*)(void*, void*, unsigned);
+            if (stream) (*reinterpret_cast<ReadBytes**>(stream))[3](stream, first[i], 5);
+        }
+        Check(!strcmp(first[0], "loose") && !strcmp(first[1], "packe"),
+            "a picture in a folder takes the place of the packed one");
+
         static BYTE loader[0x100];
         reinterpret_cast<void*(__thiscall*)(void*)>(0x409D80)(loader);
         reinterpret_cast<bool(__thiscall*)(void*)>(0x409F22)(loader);
