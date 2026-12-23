@@ -1,5 +1,5 @@
-// dinput.dll beside fforce.exe: passes DirectInput on to Windows, and teaches the game to show Chinese text
-// and to use the real proportions of the screen.
+// dinput.dll beside fforce.exe: passes DirectInput on to Windows, and teaches the game to show Chinese text,
+// to caption its films, to use the real proportions of the screen and to handle the mouse as Windows does.
 //
 // Every place in the game that is changed is compared with the expected bytes first. When one of them
 // differs, nothing at all is changed.
@@ -11,6 +11,7 @@
 
 #include "font_table.h"
 #include "layout.h"
+#include "subtitle_table.h"
 
 namespace {
 
@@ -59,6 +60,9 @@ using QuadFn = void(__thiscall*)(Font*, char, void*, int, bool);
 using FindFn = int(__thiscall*)(const Text*, const char*, int, int);
 using EraseFn = void*(__thiscall*)(Text*, int, int);
 using AssignFn = Text*(__thiscall*)(Text*, const char*, int);
+using CopyFn = Text*(__thiscall*)(Text*, const Text*, int, int);
+using UpdateFn = void(__thiscall*)(void*);
+using MessageFn = void(__cdecl*)(const Text*);
 using LanguageFn = void(__thiscall*)(void*, const char*);
 using CurrentFn = Text*(__cdecl*)(Text*);
 using CvarFn = float(__thiscall*)(void*, const char*);
@@ -68,6 +72,9 @@ const auto GameInit = reinterpret_cast<InitFn>(0x569004);
 const auto GameQuad = reinterpret_cast<QuadFn>(0x56947D);
 const auto GameErase = reinterpret_cast<EraseFn>(0x401320);
 const auto GameAssign = reinterpret_cast<AssignFn>(0x4015F7);
+const auto GameCopy = reinterpret_cast<CopyFn>(0x4013BC);
+const auto GameUpdateLabel = reinterpret_cast<UpdateFn>(0x519DEF);
+const auto GameMessage = reinterpret_cast<MessageFn>(0x516AB9);
 const auto GameLanguage = reinterpret_cast<LanguageFn>(0x40A215);
 const auto GameCurrent = reinterpret_cast<CurrentFn>(0x40A384);
 const auto GameCvar = reinterpret_cast<CvarFn>(0x40AEC0);
@@ -213,9 +220,12 @@ const Glyph& GlyphAt(const Sheet& sheet, const char* start, const char* at, cons
     }
 }
 
+const char* ShownName(const char* text);
+
 // CFont::getWidth
 float __fastcall Measure(const Font* font, void*, const char* text) {
     const Sheet* sheet = SheetOf(font);
+    if (const char* shown = sheet ? ShownName(text) : nullptr) text = shown;
     const char* end = text + std::strlen(text);
     float sum = 0;
     for (const char* p = text; p < end; ++p) {
@@ -364,7 +374,127 @@ Text* __cdecl PictureLanguage(Text* result) {
     return result;
 }
 
+// Three names are written in the program and also identify things there, so only what is shown changes.
+struct Name { const char *english, *chinese; };
+const Name NAMES[] = {
+    {"campaign mission", "\xD5\xBD\xD2\xDB\xC8\xCE\xCE\xF1"},          // 战役任务
+    {"dangerroom", "\xCE\xA3\xCF\xD5\xD1\xB5\xC1\xB7\xCA\xD2"},        // 危险训练室
+    {"player 1", "\xCD\xE6\xBC\xD2 1"},                                // 玩家 1
+};
+
+const char* ShownName(const char* text) {
+    if (text)
+        for (const auto& n : NAMES)
+            if (!_stricmp(text, n.english)) return n.chinese;
+    return nullptr;
+}
+
+// The update of a label of one line. The label keeps its own text.
+void __fastcall UpdateLabel(BYTE* label, void*) {
+    auto& text = *reinterpret_cast<Text*>(label + 0x68);
+    const Text own = text;
+    if (const char* shown = ShownName(own.data)) {
+        text.data = const_cast<char*>(shown);
+        text.length = static_cast<int>(std::strlen(shown));
+    }
+    GameUpdateLabel(label);
+    text = own;
+}
+
+// The text that is about to be broken into lines, in a copy that belongs to the game's own function.
+Text* __fastcall CopyBoxText(Text* copy, void*, const Text* text, int from, int count) {
+    GameCopy(copy, text, from, count);
+    if (const char* shown = ShownName(copy->data)) GameAssign(copy, shown, static_cast<int>(std::strlen(shown)));
+    return copy;
+}
+
 const char DISTANCE[] = "%d \xC3\xD7";  // metres
+
+// ---------------------------------------------------------------- captions of the films
+
+bool g_captions = true;
+
+// The game can show captions at times that are stored in a film, but the English films store none. They
+// come from the table of this plug-in instead. `film` is the object that plays and `path` its file; the
+// result is the value of the game's own option.
+float __cdecl FilmCaptions(BYTE* film, const char* path) {
+    if (!g_captions || !path) return 0;
+    // Art/library/cut_scenes/<name>/scene.nif
+    for (const char* p = path; *p;) {
+        const size_t length = std::strcspn(p, "/\\");
+        for (const auto& f : FILMS)
+            if (std::strlen(f.name) == length && !_strnicmp(f.name, p, length)) {
+                *reinterpret_cast<const FilmCaption**>(film + 0xD4) = f.captions;
+                *reinterpret_cast<int*>(film + 0xD8) = f.count;
+                return 1;
+            }
+        p += length;
+        if (*p) ++p;
+    }
+    return 0;
+}
+
+__declspec(naked) void FilmThunk() {
+    __asm {
+        push dword ptr [ebp + 0xC]
+        push esi
+        call FilmCaptions
+        add esp, 8
+        ret 4
+    }
+}
+
+// The game looks for the place of the captions only once, which may be before that place exists.
+void __cdecl ShowCaption(const Text* text) {
+    static const DWORD CACHES[2][2] = {{0x72204C, 0x722050}, {0x72202C, 0x722030}};
+    for (const auto& c : CACHES)
+        if (!*reinterpret_cast<void**>(static_cast<uintptr_t>(c[0]))) *reinterpret_cast<BYTE*>(static_cast<uintptr_t>(c[1])) &= ~1;
+    GameMessage(text);
+}
+
+// ---------------------------------------------------------------- mouse
+
+constexpr float COUNT = 0.002f;  // part of the screen that one count of the mouse is worth in the game
+int g_speed = 100;               // percent; 0 keeps the speed of the game
+
+struct Pointer { float x, y; };
+
+// Part of the screen for one count of the mouse, so that the pointer goes as far as it does on the desktop.
+const Pointer& PointerSpeed() {
+    static Pointer speed;
+    if (speed.x) return speed;
+    speed = {COUNT, COUNT};
+    DEVMODEW mode{};
+    mode.dmSize = sizeof mode;
+    if (g_speed <= 0 || !EnumDisplaySettingsW(nullptr, ENUM_REGISTRY_SETTINGS, &mode) || mode.dmPelsWidth < 320 || mode.dmPelsHeight < 200)
+        return speed;
+    int step = 10;
+    SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &step, 0);
+    const float factor = layout::PointerFactor(step) * static_cast<float>(g_speed) / 100;
+    speed = {factor / static_cast<float>(mode.dmPelsWidth), factor / static_cast<float>(mode.dmPelsHeight)};
+    return speed;
+}
+
+float __stdcall MoveX(int counts) { return static_cast<float>(counts) * PointerSpeed().x; }
+float __stdcall MoveY(int counts) { return static_cast<float>(counts) * PointerSpeed().y; }
+
+// The camera turns by the counts of the mouse. It keeps the angle it had for a way of the pointer.
+float __fastcall OrbitSpeed(void* cvar, void*, const char* name) {
+    return GameCvar(cvar, name) * PointerSpeed().x / COUNT;
+}
+
+// Is a key pressed? `key` in ecx, the state of the keyboard in edx, eax 0. An action without a key has the
+// number -1. The game reads the byte before the keys for it, and then the camera moves on its own.
+__declspec(naked) void KeyState() {
+    __asm {
+        test ecx, ecx
+        js none
+        cmp [edx + ecx + 0xC], al
+        setne al
+    none:
+        ret
+    }
+}
 
 // ---------------------------------------------------------------- changing the game
 
@@ -395,6 +525,11 @@ const Change CHANGES[] = {
     {0x51BFD2, Kind::Call, 0x40148E, P(FindBreak)},
     {0x51BE47, Kind::Call, 0x401320, P(DropStart)},
     {0x569540, Kind::Jump, 0, P(Measure)},
+    {0x6B0300, Kind::Address, 0x519DEF, P(UpdateLabel)},
+    {0x51BE18, Kind::Call, 0x4013BC, P(CopyBoxText)},
+    {0x50C8C5, Kind::Call, 0x40AEC0, P(FilmThunk)},
+    {0x50CC51, Kind::Call, 0x516AB9, P(ShowCaption)},
+    {0x4C63C4, Kind::Call, 0x40AEC0, P(OrbitSpeed)},
     {0x4BE146, Kind::Call, 0x40AEC0, P(CameraFov)},
     {0x4BE15A, Kind::Call, 0x40AEC0, P(CameraAspect)},
     // pictures of figures in the interface, and turned parts of the interface
@@ -411,6 +546,20 @@ const Change CHANGES[] = {
     {0x562816, Kind::Address, 0x6B003C, &g_inverse},
 };
 const BYTE MEASURE_HEAD[5] = {0x55, 0x8B, 0xEC, 0x51, 0x53};
+
+// The counts of the mouse become a way on the screen: mov [ebp-C], eax / fild / fmul [edi+C] / fstp [ebp+n]
+struct Way {
+    DWORD at;
+    BYTE place;  // n
+    const void* value;
+};
+const Way WAYS[] = {{0x569DAD, 0xC8, P(MoveX)}, {0x569DBE, 0xF8, P(MoveY)}};
+const BYTE WAY_HEAD[11] = {0x89, 0x45, 0xF4, 0xDB, 0x45, 0xF4, 0xD8, 0x4F, 0x0C, 0xD9, 0x5D};
+
+// cmp [edx+ecx+C], al / setne al, or the jump of the mouse fix that some players have already
+constexpr DWORD KEYS_AT = 0x56DF00;
+const BYTE KEYS_OLD[7] = {0x38, 0x44, 0x0A, 0x0C, 0x0F, 0x95, 0xC0};
+const BYTE KEYS_FIXED[7] = {0xE9, 0x8D, 0xE5, 0x02, 0x00, 0x90, 0x90};
 
 bool Matches() {
     for (const auto& c : CHANGES) {
@@ -430,7 +579,12 @@ bool Matches() {
             break;
         }
     }
-    return true;
+    for (const auto& w : WAYS) {
+        const auto p = reinterpret_cast<const BYTE*>(static_cast<uintptr_t>(w.at));
+        if (std::memcmp(p, WAY_HEAD, sizeof WAY_HEAD) || p[11] != w.place) return false;
+    }
+    const auto keys = reinterpret_cast<const void*>(KEYS_AT);
+    return !std::memcmp(keys, KEYS_OLD, 7) || !std::memcmp(keys, KEYS_FIXED, 7);
 }
 
 bool Mapped(DWORD at) {
@@ -446,9 +600,13 @@ bool Apply() {
     for (const auto& c : CHANGES)
         if (!Mapped(c.at)) return false;
     if (!Matches()) return false;
-    constexpr DWORD FROM = 0x401000, SIZE = 0x2A8000;
-    DWORD old;
+    constexpr DWORD FROM = 0x401000, SIZE = 0x2A8000, TABLES = 0x6B0000, TABLES_SIZE = 0x1000;
+    DWORD old, oldTables;
     if (!VirtualProtect(reinterpret_cast<void*>(FROM), SIZE, PAGE_EXECUTE_READWRITE, &old)) return false;
+    if (!VirtualProtect(reinterpret_cast<void*>(TABLES), TABLES_SIZE, PAGE_READWRITE, &oldTables)) {
+        VirtualProtect(reinterpret_cast<void*>(FROM), SIZE, old, &old);
+        return false;
+    }
     FillSheet(g_sheet, SHEET, SHEET_W, SHEET_H);
     FillSheet(g_statusSheet, STATUS_SHEET, STATUS_W, STATUS_H);
     for (const auto& c : CHANGES) {
@@ -462,6 +620,24 @@ bool Apply() {
             std::memcpy(p + 1, &operand, 4);
         }
     }
+    for (const auto& w : WAYS) {  // push eax / call / fstp [ebp+n] / nop
+        const auto p = reinterpret_cast<BYTE*>(static_cast<uintptr_t>(w.at));
+        const DWORD way = static_cast<DWORD>(reinterpret_cast<uintptr_t>(w.value)) - (w.at + 6);
+        p[0] = 0x50;
+        p[1] = 0xE8;
+        std::memcpy(p + 2, &way, 4);
+        p[6] = 0xD9;
+        p[7] = 0x5D;
+        p[8] = w.place;
+        std::memset(p + 9, 0x90, 3);
+    }
+    if (const auto p = reinterpret_cast<BYTE*>(KEYS_AT); !std::memcmp(p, KEYS_OLD, 7)) {
+        const DWORD way = static_cast<DWORD>(reinterpret_cast<uintptr_t>(P(KeyState))) - (KEYS_AT + 5);
+        p[0] = 0xE9;
+        std::memcpy(p + 1, &way, 4);
+        p[5] = p[6] = 0x90;
+    }
+    VirtualProtect(reinterpret_cast<void*>(TABLES), TABLES_SIZE, oldTables, &oldTables);
     VirtualProtect(reinterpret_cast<void*>(FROM), SIZE, old, &old);
     FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(FROM), SIZE);
     g_done = true;
@@ -483,8 +659,13 @@ void SetImport(void** place, void* value) {
     VirtualProtect(place, sizeof value, old, &old);
 }
 
+const char DONE[] = "changes: made\r\n", WAITING[] = "changes: not made, waiting for the program to be unpacked\r\n";
+
+void WriteLog(const char* line);
+
 void Retry() {
     if (g_done || !Apply()) return;
+    WriteLog(DONE);
     for (const auto& i : g_imports)
         if (i.place) SetImport(i.place, i.original);
 }
@@ -530,6 +711,18 @@ bool IsGame() {
     return name && !_wcsicmp(name + 1, L"fforce.exe") && GetModuleHandleW(nullptr) == reinterpret_cast<HMODULE>(0x400000);
 }
 
+wchar_t g_log[MAX_PATH];
+
+// One line beside the game that tells whether the changes were made. It helps when a player reports a fault.
+void WriteLog(const char* line) {
+    if (!*g_log) return;
+    const HANDLE f = CreateFileW(g_log, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD n;
+    WriteFile(f, line, static_cast<DWORD>(std::strlen(line)), &n, nullptr);
+    CloseHandle(f);
+}
+
 void ReadSettings(HMODULE self) {
     wchar_t path[MAX_PATH];
     const DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
@@ -538,6 +731,13 @@ void ReadSettings(HMODULE self) {
     if (!name || name + 16 >= path + MAX_PATH) return;
     wcscpy_s(name + 1, 16, L"ffcn.ini");
     g_wide = GetPrivateProfileIntW(L"Screen", L"Widescreen", 1, path) != 0;
+    g_captions = GetPrivateProfileIntW(L"Subtitles", L"Show", 1, path) != 0;
+    g_speed = static_cast<int>(GetPrivateProfileIntW(L"Mouse", L"Speed", 100, path));
+    if (g_speed > 1000) g_speed = 1000;
+    if (IsGame()) {
+        wcscpy_s(g_log, path);
+        wcscpy_s(wcsrchr(g_log, L'\\') + 1, 16, L"ffcn.log");
+    }
 }
 
 // ---------------------------------------------------------------- DirectInput
@@ -587,7 +787,11 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(self);
         ReadSettings(self);
-        if (IsGame() && !Apply()) HookImports();
+        if (IsGame()) {
+            const bool done = Apply();
+            WriteLog(done ? DONE : WAITING);
+            if (!done) HookImports();
+        }
     }
     return TRUE;
 }

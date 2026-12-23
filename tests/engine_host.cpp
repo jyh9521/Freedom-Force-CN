@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#pragma warning(disable : 4731 4740)  // two tests set up a frame of the game by hand and take it down again
+
 namespace {
 
 int g_failed;
@@ -225,12 +227,40 @@ void Label(Font* font, const std::string& text, int room, float clip) {
     FIELD(label, 0x98, float) = 0.0f;
     FIELD(label, 0x9C, float) = 1.0f;
     FIELD(label, 0xA1, bool) = true;
-    reinterpret_cast<void(__thiscall*)(void*)>(0x519DEF)(label);
+    (*reinterpret_cast<void(__thiscall**)(void*)>(0x6B0300))(label);
 }
 
 float Measure(Font* font, const char* text) {
     using Fn = float(__thiscall*)(Font*, const char*);
     return reinterpret_cast<Fn>(0x569540)(font, text);
+}
+
+// Ask for the captions of a film the way the game does: esi is the film, [ebp+C] its file.
+BYTE g_film[0x200];
+bool AskFilm(const char* file) {
+    static const char* name;
+    static float answer;
+    static DWORD target;
+    name = file;
+    FIELD(g_film, 0xD4, void*) = nullptr;
+    FIELD(g_film, 0xD8, int) = 0;
+    target = 0x50C8C5 + 5 + *reinterpret_cast<DWORD*>(0x50C8C6);
+    __asm {
+        push esi
+        push name
+        push 0
+        push 0
+        push ebp
+        mov ebp, esp
+        lea esi, g_film
+        push 0
+        call target
+        fstp answer
+        pop ebp
+        add esp, 12
+        pop esi
+    }
+    return answer != 0;
 }
 
 bool High(char c) { return static_cast<unsigned char>(c) >= 0xA1; }
@@ -404,6 +434,18 @@ int main(int argc, char** argv) {
         Check(finite && inside, "a label that is cut off has valid corners");
     }
 
+    {
+        // Names that are written in the program: shown in Chinese, kept in English.
+        for (const char* name : {"campaign mission", "dangerroom", "player 1"}) {
+            const float width = Measure(font, name);
+            Label(font, name, 12, -1);
+            const int last = *name == 'c' ? 7 : *name == 'd' ? 9 : 5;  // of the Chinese name
+            Check(std::fabs(g_vertices[last * 4 + 1][0] - 0.1f - width) < 0.003f && width < 0.1f, name);
+            const auto lines = Layout(font, name, 0.8f);
+            Check(lines.size() == 1 && lines[0].text != name, "the same in a box");
+        }
+    }
+
     // the camera: call the two replaced readers with a cvar that gives 0.4 pi and 0.75
     const auto lines43 = Layout(font, "\xD6\xD0\xD6\xD0", 0.4f);
     g_renderer.w = 1920;
@@ -427,6 +469,74 @@ int main(int argc, char** argv) {
     Check(*reinterpret_cast<float*>(0x6A9828) == 0.75f, "the shared constant 0.75 is untouched");
     const auto lines169 = Layout(font, "\xD6\xD0\xD6\xD0", 0.4f);
     Check(std::fabs((lines169[0].width - 0.1f) / (lines43[0].width - 0.1f) - 0.75f) < 0.01f, "letters keep their shape on a wide screen");
+
+    {
+        // The key of an action without a key, with the byte before the keys set, and a key that is pressed.
+        static BYTE keyboard[0x400];
+        *reinterpret_cast<void**>(0x725598) = keyboard;
+        const auto pressed = reinterpret_cast<int(__cdecl*)(int)>(0x56DEF4);
+        keyboard[0xB] = 1;
+        keyboard[0xC + 30] = 0x80;
+        Check(pressed(-1) == 0 && pressed(30) == 1 && pressed(31) == 0, "an action without a key is never pressed");
+    }
+
+    {
+        // The game's own lines that turn counts of the mouse into a way, up to the point behind them.
+        static BYTE mouse[0x400];
+        *reinterpret_cast<void**>(0x725598) = mouse;
+        FIELD(mouse, 0x328, int) = 100;
+        FIELD(mouse, 0x32C, int) = -50;
+        BYTE* const behind = reinterpret_cast<BYTE*>(0x569DCA);
+        const BYTE next[6] = {behind[0], behind[1], behind[2], behind[3], behind[4], behind[5]};
+        const BYTE leave[2] = {0xC9, 0xC3};
+        memcpy(behind, leave, 2);
+        static float x, y;
+        static float options[8] = {0, 0, 0, 0.002f};
+        static DWORD start = 0x569DA8;
+        __asm {
+            push edi
+            push offset back
+            push ebp
+            mov ebp, esp
+            sub esp, 0x60
+            lea edi, options
+            jmp start
+        back:
+            pop edi
+            // the frame is gone but its values are still below the stack
+            mov eax, [esp - 0x0C - 0x38]
+            mov x, eax
+            mov eax, [esp - 0x0C - 8]
+            mov y, eax
+        }
+        memcpy(behind, next, 6);
+        DEVMODEW mode{};
+        mode.dmSize = sizeof mode;
+        EnumDisplaySettingsW(nullptr, ENUM_REGISTRY_SETTINGS, &mode);
+        int step = 10;
+        SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &step, 0);
+        const float pixels = x * mode.dmPelsWidth, down = y * mode.dmPelsHeight;
+        std::printf("  100 and -50 counts move the pointer by %.1f and %.1f pixels, Windows speed %d\n", pixels, down, step);
+        Check(std::fabs(pixels + 2 * down) < 0.1f && (step != 10 || std::fabs(pixels - 100) < 0.1f), "the pointer goes as far as on the desktop");
+    }
+
+    {
+        // The game asks for the captions of a film: esi is the film, [ebp+C] its file.
+        int shown = 0, tall = 0;
+        Check(!AskFilm("Art/library/cut_scenes/credits/scene.nif"), "a film without speech has no captions");
+        struct Caption { float time; const char* key; };
+        for (const char* name : {"start", "end", "Alchemiss", "Eldiablo", "Eve", "Law", "Manbot", "Manowar", "Mentor", "Minute_Man", "The_Ant", "The_Bullet"}) {
+            const std::string where = std::string("Art\\library\\cut_scenes\\") + name + "\\scene.nif";
+            if (!AskFilm(where.c_str())) continue;
+            const auto captions = FIELD(g_film, 0xD4, const Caption*);
+            const int count = FIELD(g_film, 0xD8, int);
+            ++shown;
+            for (int i = 0; i < count; ++i)
+                for (const auto& e : entries)
+                    if (e.kind == 's' && e.key == captions[i].key && Layout(font, e.text, 0.7f).size() > 4) ++tall;
+        }
+        Check(shown == 12 && !tall, "twelve films have captions, and each fits into four lines");
+    }
 
     {
         const int bytes = static_cast<int>(longest.size());

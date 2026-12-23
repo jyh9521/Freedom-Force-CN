@@ -83,4 +83,12 @@ inline int PieceEnd(const char* text, int length, int from) {
     }
 }
 
+// How far Windows moves the pointer for one count of the mouse, by the pointer speed in its settings (1 to 20).
+inline float PointerFactor(int step) {
+    if (step < 1) step = 1;
+    if (step > 20) step = 20;
+    if (step <= 2) return step / 32.0f;
+    return step <= 10 ? (step - 2) / 8.0f : 1 + (step - 10) / 4.0f;
+}
+
 }  // namespace layout
