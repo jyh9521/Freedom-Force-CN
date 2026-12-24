@@ -79,6 +79,8 @@ def check(name, data):
             errors.append(key + ": blank at the start or end")
         if re.search(r"[\u4e00-\u9fff][A-Za-z0-9]|[A-Za-z0-9%][\u4e00-\u9fff]", target):
             errors.append(key + ": no blank between Chinese and Latin text")
+        if "—" in target:
+            errors.append(key + ": dash, see STYLE.md")
     return errors
 
 
