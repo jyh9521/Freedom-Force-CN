@@ -1,5 +1,25 @@
 # 验收记录
 
+## 0.1.18
+
+| 项目 | 值 |
+|---|---|
+| 安装程序 `FreedomForce-zh-CN-0.1.18.exe` | SHA-256 `45255e6e3877ec3df86b57ef190b4da39cfd08bf4ed8c5afa5d161674af06624` |
+| 插件 `dinput.dll` | SHA-256 `2dd5fab1bb8679ee31d2fc49740228a2f11ea0ae60180960f0d8da03d7b37ee8` |
+| `strings.dat` | SHA-256 `18b06541e0965fca1fd29edb9efa4b6db9b22538fa19c2cc48d098effae12a43` |
+| `captions.dat` | SHA-256 `325ff591c5cbe238e1eed6f9bafa1396099bda9eac4ac303bdf58eca35d79e3c` |
+| 输入 | [inputs.json](../inputs.json) 里的 Steam 版和鼠标修复包 |
+| 环境 | Windows 11，Python 3.15，MSVC 14.44 x86 |
+| 日期 | 2026-12-24 |
+
+| 阶段 | 状态 | 依据 |
+|---|---|---|
+| G0 输入 | pass | 与 0.1.0 相同。安装时核对 `art.ff` 和 `cutscenes.ff` 里的原图 |
+| G1 数据 | pass | `catalog.py`：7456 条，0 个错误。`check_terms.py`：846 个词条、3290 处用例，117 处例外写明了理由，其余全部一致。去掉破折号的句子对照英文复查过，读着不顺的重新断句或调整了语序 |
+| G2 资源 | pass | `test_engine.py` 的 70 项检查全部通过，译文用到的 2327 个字在五种字体里逐个与原字比对，全部一致。图片与 0.1.17 相同 |
+| G3 实机 | not_run | 等待按下面的步骤检查 |
+| G4 安装 | not_run | 在临时目录里测试通过：安装、修复、更新、卸载，原图不符时退回；用 0.1.17 实际装出的文件副本更新也通过，卸载后 `fforce.exe` 还原 |
+
 ## 0.1.17
 
 | 项目 | 值 |
