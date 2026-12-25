@@ -1,26 +1,46 @@
 #pragma code_page(65001)
 #include <windows.h>
 #include "resource.h"
+#include "version.h"
 
 LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
 1 RT_MANIFEST "installer.manifest"
 IDI_APP ICON "app.ico"
 IDR_CAB RCDATA "payload.cab"
 IDR_INFO RCDATA "payload.txt"
+IDR_PAGE RCDATA "page.png"
+IDR_FONT_LABEL RCDATA "label.ttf"
+IDR_FONT_TEXT RCDATA "text.ttf"
 
+1 VERSIONINFO
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+    BLOCK "StringFileInfo" {
+        BLOCK "080404b0" {
+            VALUE "FileDescription", "《自由力量》简体中文汉化补丁"
+            VALUE "ProductName", "《自由力量》简体中文汉化补丁"
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "ProductVersion", VERSION_TEXT
+        }
+    }
+    BLOCK "VarFileInfo" { VALUE "Translation", 0x0804, 1200 }
+}
+
+// main.cpp puts the window and everything in it in the places from resource.h.
 IDD_MAIN DIALOGEX 0, 0, 300, 136
-STYLE DS_MODALFRAME | DS_CENTER | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN
 EXSTYLE WS_EX_APPWINDOW
-CAPTION "《自由力量》简体中文汉化"
+CAPTION "《自由力量》简体中文汉化补丁"
 FONT 9, "Microsoft YaHei UI", 400, 0, 134
 {
-    LTEXT "《自由力量》简体中文汉化", IDC_TITLE, 12, 10, 200, 16, SS_NOPREFIX
-    RTEXT "", IDC_VERSION, 200, 14, 88, 10, SS_NOPREFIX
-    LTEXT "游戏目录：", -1, 12, 36, 276, 10
-    EDITTEXT IDC_FOLDER, 12, 48, 216, 14, ES_AUTOHSCROLL
-    PUSHBUTTON "浏览(&B)", IDC_BROWSE, 234, 48, 54, 14
+    LTEXT "游戏目录", -1, 0, 0, 0, 0, NOT WS_VISIBLE
+    CONTROL "", IDC_FOLDER, "Edit", ES_AUTOHSCROLL | WS_TABSTOP, 12, 48, 216, 14
+    CONTROL "更改(&B)", IDC_BROWSE, "Button", BS_OWNERDRAW | WS_TABSTOP, 234, 48, 54, 14
     LTEXT "", IDC_STATUS, 12, 70, 276, 30, SS_NOPREFIX
-    DEFPUSHBUTTON "安装(&I)", IDC_INSTALL, 114, 112, 54, 16
-    PUSHBUTTON "卸载(&U)", IDC_REMOVE, 174, 112, 54, 16
-    PUSHBUTTON "关闭", IDCANCEL, 234, 112, 54, 16
+    CONTROL "安装(&I)", IDC_INSTALL, "Button", BS_OWNERDRAW | WS_TABSTOP, 114, 112, 54, 16
+    CONTROL "卸载(&U)", IDC_REMOVE, "Button", BS_OWNERDRAW | WS_TABSTOP, 174, 112, 54, 16
+    CONTROL "关闭(&C)", IDCANCEL, "Button", BS_OWNERDRAW | WS_TABSTOP, 234, 112, 54, 16
 }

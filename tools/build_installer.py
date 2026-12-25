@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw
 
 import build_font
 import catalog
+import draw_installer
 import fonts
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -102,7 +103,7 @@ def payload(version, original, fixed, files, pictures, game, name):
 
 def compile_all():
     flags = "/nologo /std:c++17 /W4 /WX /O2 /MT /EHsc /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601"
-    libs = "user32.lib gdi32.lib advapi32.lib ole32.lib shell32.lib setupapi.lib bcrypt.lib"
+    libs = "gdiplus.lib user32.lib gdi32.lib advapi32.lib ole32.lib shell32.lib setupapi.lib bcrypt.lib"
     script = WORK / "build.cmd"
     script.write_text("\n".join((
         "@echo off", environment(), "rc /nologo installer.rc || exit /b 1",
@@ -183,11 +184,16 @@ def main():
     for f in SOURCE.iterdir():
         shutil.copy2(f, WORK / f.name)
     icon(WORK / "app.ico")
+    draw_installer.page(a.version, WORK / "page.png")
+    draw_installer.label_font(WORK / "label.ttf")
+    shutil.copyfile(fonts.FONT_DIR / "ZCOOLKuaiLe-Regular.ttf", WORK / "text.ttf")
+    numbers = (a.version.split(".") + ["0"] * 4)[:4]
+    (WORK / "version.h").write_text('#define VERSION_NUMBERS %s\n#define VERSION_TEXT "%s"\n' % (",".join(numbers), a.version))
     payload(a.version, inputs["fforce.exe"]["sha256"], fixed, files, pictures, a.game, "payload")
     compile_all()
     small_test()
     whole_test(a.game)
-    target = ROOT / "dist" / ("FreedomForce-zh-CN-%s.exe" % a.version)
+    target = ROOT / "dist" / ("《自由力量》简体中文汉化补丁_v%s.exe" % a.version)
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(WORK / "installer.exe", target)
     print("%s, %d files, %d bytes, sha256 %s" % (target.name, len(files) + len(pictures), target.stat().st_size, sha(target.read_bytes())))

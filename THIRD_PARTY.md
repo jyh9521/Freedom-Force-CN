@@ -2,12 +2,12 @@
 
 | 内容 | 来源与许可 | 用法 |
 |---|---|---|
-| ZCOOL KuaiLe（站酷快乐体） | ZCOOL，[SIL Open Font License 1.1](https://openfontlicense.org/) | 对白、界面文字，界面标题和说明框图片 |
+| ZCOOL KuaiLe（站酷快乐体） | ZCOOL，[SIL Open Font License 1.1](https://openfontlicense.org/) | 对白、界面文字，界面标题和说明框图片，安装程序的提示文字 |
 | Comic Relief Bold | [The Comic Relief Project Authors](https://github.com/loudifier/Comic-Relief)，SIL Open Font License 1.1 | 对白和界面里的字母、数字 |
 | Fusion Pixel 12px（缝合像素字体） | TakWolf，SIL Open Font License 1.1；含方舟像素字体、Cubic 11 和 Galmuri 的字形 | 系统字体 |
 | Noto Sans SC | Google、Adobe，SIL Open Font License 1.1 | 片名、路牌和招牌图片 |
 | Noto Serif SC | Google、Adobe，SIL Open Font License 1.1 | 报纸、证件和刻字图片 |
-| ZCOOL QingKe HuangYou（站酷庆科黄油体） | ZCOOL，SIL Open Font License 1.1 | 拟声词和粗体招牌图片 |
+| ZCOOL QingKe HuangYou（站酷庆科黄油体） | ZCOOL，SIL Open Font License 1.1 | 拟声词和粗体招牌图片，安装程序的标题和按钮 |
 | ZCOOL XiaoWei（站酷小薇体） | ZCOOL，SIL Open Font License 1.1 | 老式店招图片 |
 | Ma Shan Zheng（马善政毛笔楷书） | Ma ShanZheng，SIL Open Font License 1.1 | 毛笔字图片 |
 | Zhi Mang Xing（志莽行书） | Wei Zhimang，SIL Open Font License 1.1 | 涂鸦和签名图片 |

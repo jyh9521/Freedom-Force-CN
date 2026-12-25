@@ -1,11 +1,28 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <objidl.h>
 #include <shlobj.h>
+#include <algorithm>
+#include <memory>
+#pragma warning(push, 3)
+namespace Gdiplus { using std::max; using std::min; }
+#include <gdiplus.h>
+#pragma warning(pop)
 #include "core.h"
 #include "resource.h"
 
 static Payload g_payload;
-static HFONT g_title;
+static HFONT g_text, g_path;
+static HBITMAP g_page;        // the comic page behind everything, in the size of the window
+static double g_scale = 1;    // pixels of the window per pixel in resource.h
+static std::unique_ptr<Gdiplus::PrivateFontCollection> g_labels;
+static const COLORREF kPaper = RGB(255, 255, 255);
+
+struct Box { int x, y, w, h; };
+static Box scaled(Box b) {
+    const auto s = [](int v) { return static_cast<int>(v * g_scale + 0.5); };
+    return {s(b.x), s(b.y), s(b.w), s(b.h)};
+}
 
 static std::vector<unsigned char> resource(int id) {
     HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -19,6 +36,137 @@ static std::wstring folder(HWND w) {
     std::wstring s = b;
     while (!s.empty() && (s.back() == L'\\' || s.back() == L' ')) s.pop_back();
     return s;
+}
+
+// Draw the page in the size of the window. The picture is a PNG of twice the size.
+static void loadPage() {
+    const auto png = resource(IDR_PAGE);
+    IStream* stream = nullptr;
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, png.size());
+    if (!memory) return;
+    memcpy(GlobalLock(memory), png.data(), png.size());
+    GlobalUnlock(memory);
+    if (FAILED(CreateStreamOnHGlobal(memory, TRUE, &stream))) return;
+    {
+        Gdiplus::Bitmap picture(stream);
+        const Box b = scaled({R_WINDOW});
+        Gdiplus::Bitmap page(b.w, b.h, PixelFormat32bppRGB);
+        Gdiplus::Graphics g(&page);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+        g.DrawImage(&picture, 0, 0, b.w, b.h);
+        page.GetHBITMAP(Gdiplus::Color(255, 255, 255), &g_page);
+    }
+    stream->Release();
+}
+
+static void paintPage(HDC to, int x, int y) {  // x, y: where the window begins, seen from `to`
+    HDC from = CreateCompatibleDC(to);
+    HGDIOBJ old = SelectObject(from, g_page);
+    const Box b = scaled({R_WINDOW});
+    BitBlt(to, x, y, b.w, b.h, from, 0, 0, SRCCOPY);
+    SelectObject(from, old);
+    DeleteDC(from);
+}
+
+// A slanted box with a thick outline and a hard shadow. It moves onto its shadow while it is pressed.
+static void paintButton(HWND w, const DRAWITEMSTRUCT& d) {
+    using namespace Gdiplus;
+    const int width = d.rcItem.right, height = d.rcItem.bottom;
+    HDC memory = CreateCompatibleDC(d.hDC);
+    HBITMAP bitmap = CreateCompatibleBitmap(d.hDC, width, height);
+    HGDIOBJ old = SelectObject(memory, bitmap);
+    RECT place;
+    GetWindowRect(d.hwndItem, &place);
+    MapWindowPoints(nullptr, w, reinterpret_cast<POINT*>(&place), 2);
+    paintPage(memory, -place.left, -place.top);
+    {
+        Graphics g(memory);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        const REAL s = static_cast<REAL>(g_scale), line = 3 * s, shadow = 5 * s, lean = 9 * s;
+        const REAL x = line, y = line, r = width - line - shadow, b = height - line - shadow;
+        const bool off = (d.itemState & ODS_DISABLED) != 0, down = (d.itemState & ODS_SELECTED) != 0;
+        const PointF corners[] = {{x + lean, y}, {r, y}, {r - lean, b}, {x, b}};
+        const Color ink(20, 18, 28);
+        Color fill(255, 214, 40), letters(255, 255, 255);
+        bool outlined = true;
+        if (d.CtlID == IDC_INSTALL) fill = Color(222, 38, 44);
+        else if (d.CtlID == IDC_REMOVE) fill = Color(34, 92, 190);
+        else { outlined = false; letters = ink; }
+        if (off) { fill = Color(206, 200, 186); letters = Color(128, 122, 112); outlined = false; }
+        Matrix moved;
+        moved.Translate(shadow, shadow);
+        if (!off) {
+            g.SetTransform(&moved);
+            SolidBrush dark(ink);
+            g.FillPolygon(&dark, corners, 4);
+            if (!down) g.ResetTransform();
+        }
+        SolidBrush face(fill);
+        g.FillPolygon(&face, corners, 4);
+        Pen edge(off ? Color(128, 122, 112) : ink, line);
+        edge.SetLineJoin(LineJoinMiter);
+        g.DrawPolygon(&edge, corners, 4);
+        if ((d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT)) {
+            const REAL in = 5 * s;
+            const PointF inner[] = {{x + lean + in * 0.8f, y + in}, {r - in * 1.3f, y + in}, {r - lean - in * 0.8f, b - in}, {x + in * 1.3f, b - in}};
+            Pen mark(letters, 1.5f * s);
+            mark.SetDashStyle(DashStyleDash);
+            g.DrawPolygon(&mark, inner, 4);
+        }
+        wchar_t text[32];
+        GetWindowTextW(d.hwndItem, text, 32);
+        std::wstring label = text;
+        label = label.substr(0, label.find(L'('));  // the letter for the keyboard is not drawn
+        FontFamily family;
+        int found = 0;
+        if (g_labels) g_labels->GetFamilies(1, &family, &found);
+        StringFormat middle;
+        middle.SetAlignment(StringAlignmentCenter);
+        middle.SetLineAlignment(StringAlignmentCenter);
+        GraphicsPath path;
+        const REAL size = (d.CtlID == IDC_BROWSE ? 19 : 25) * s;
+        path.AddString(label.c_str(), -1, found ? &family : FontFamily::GenericSansSerif(), found ? FontStyleRegular : FontStyleBold, size,
+                       RectF(x, y + s, r - x, b - y), &middle);
+        if (outlined) {
+            Pen around(ink, 4.5f * s);
+            around.SetLineJoin(LineJoinRound);
+            g.DrawPath(&around, &path);
+        }
+        SolidBrush brush(letters);
+        g.FillPath(&brush, &path);
+    }
+    BitBlt(d.hDC, 0, 0, width, height, memory, 0, 0, SRCCOPY);
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+}
+
+static HFONT font(const wchar_t* name, int pixels) {
+    return CreateFontW(-static_cast<int>(pixels * g_scale + 0.5), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, name);
+}
+
+static void arrange(HWND w) {
+    HDC screen = GetDC(nullptr);
+    g_scale = GetDeviceCaps(screen, LOGPIXELSX) / 96.0;
+    ReleaseDC(nullptr, screen);
+    RECT area;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+    const Box whole{R_WINDOW};
+    const int frame = GetSystemMetrics(SM_CYCAPTION) + 24;
+    g_scale = (std::min)({g_scale, (area.right - area.left - 24.0) / whole.w, (area.bottom - area.top - double(frame)) / whole.h});
+    const Box b = scaled(whole);
+    RECT r{0, 0, b.w, b.h};
+    AdjustWindowRectEx(&r, static_cast<DWORD>(GetWindowLongW(w, GWL_STYLE)), FALSE, static_cast<DWORD>(GetWindowLongW(w, GWL_EXSTYLE)));
+    const int cx = r.right - r.left, cy = r.bottom - r.top;
+    SetWindowPos(w, nullptr, (area.left + area.right - cx) / 2, (area.top + area.bottom - cy) / 2, cx, cy, SWP_NOZORDER);
+    const struct { int id; Box box; } places[] = {{IDC_FOLDER, {R_FOLDER}}, {IDC_BROWSE, {R_BROWSE}}, {IDC_STATUS, {R_STATUS}},
+                                                 {IDC_INSTALL, {R_INSTALL}}, {IDC_REMOVE, {R_REMOVE}}, {IDCANCEL, {R_CLOSE}}};
+    for (const auto& p : places) {
+        const Box at = scaled(p.box);
+        const int down = p.id == IDC_FOLDER ? scaled({0, 3, 0, 0}).y : 0;  // the path stands in the middle of its box
+        MoveWindow(GetDlgItem(w, p.id), at.x, at.y + down, at.w, at.h - down, FALSE);
+    }
 }
 
 static void refresh(HWND w, const wchar_t* message = nullptr) {
@@ -38,7 +186,8 @@ static void apply(HWND w, bool add) {
     const Result r = add ? install(folder(w), g_payload) : uninstall(folder(w), g_payload);
     SetCursor(old);
     refresh(w, r.text.c_str());
-    MessageBoxW(w, r.text.c_str(), L"《自由力量》简体中文汉化", r.ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+    MessageBoxW(w, r.text.c_str(), L"《自由力量》简体中文汉化补丁", r.ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+    SendMessageW(w, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(GetDlgItem(w, IDCANCEL)), TRUE);
 }
 
 static void browse(HWND w) {
@@ -55,25 +204,44 @@ static void browse(HWND w) {
     d->Release();
 }
 
-static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM) {
+static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM lp) {
     switch (message) {
     case WM_INITDIALOG: {
         HICON icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP));
         SendMessageW(w, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
         SendMessageW(w, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
-        LOGFONTW f{};
-        GetObjectW(reinterpret_cast<HFONT>(SendMessageW(w, WM_GETFONT, 0, 0)), sizeof f, &f);
-        f.lfHeight = f.lfHeight * 3 / 2;
-        f.lfWeight = FW_SEMIBOLD;
-        g_title = CreateFontIndirectW(&f);
-        SendDlgItemMessageW(w, IDC_TITLE, WM_SETFONT, reinterpret_cast<WPARAM>(g_title), TRUE);
-        SetDlgItemTextW(w, IDC_VERSION, (L"版本 " + std::wstring(g_payload.version.begin(), g_payload.version.end())).c_str());
+        arrange(w);
+        loadPage();
+        g_text = font(L"ZCOOL KuaiLe", 20);
+        g_path = font(L"Microsoft YaHei UI", 15);
+        SendDlgItemMessageW(w, IDC_STATUS, WM_SETFONT, reinterpret_cast<WPARAM>(g_text), FALSE);
+        SendDlgItemMessageW(w, IDC_FOLDER, WM_SETFONT, reinterpret_cast<WPARAM>(g_path), FALSE);
         SetDlgItemTextW(w, IDC_FOLDER, findGame().c_str());
         refresh(w);
-        return TRUE;
+        // Enter installs at once, or goes to the button that picks the folder.
+        SetFocus(GetDlgItem(w, IsWindowEnabled(GetDlgItem(w, IDC_INSTALL)) ? IDC_INSTALL : IDC_BROWSE));
+        return FALSE;
     }
+    case WM_ERASEBKGND:
+        paintPage(reinterpret_cast<HDC>(wp), 0, 0);
+        SetWindowLongPtrW(w, DWLP_MSGRESULT, 1);
+        return TRUE;
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLOREDIT:
+        SetTextColor(reinterpret_cast<HDC>(wp), RGB(20, 18, 28));
+        SetBkColor(reinterpret_cast<HDC>(wp), kPaper);
+        return reinterpret_cast<INT_PTR>(GetStockObject(WHITE_BRUSH));
+    case WM_DRAWITEM:
+        paintButton(w, *reinterpret_cast<const DRAWITEMSTRUCT*>(lp));
+        return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case IDOK: {  // Enter presses the button that has the focus
+            HWND at = GetFocus();
+            const int id = GetDlgCtrlID(at);
+            if (id == IDC_BROWSE || id == IDC_INSTALL || id == IDC_REMOVE || id == IDCANCEL) SendMessageW(at, BM_CLICK, 0, 0);
+            return TRUE;
+        }
         case IDC_FOLDER:
             if (HIWORD(wp) == EN_CHANGE) refresh(w);
             return TRUE;
@@ -90,7 +258,9 @@ static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM) {
         }
         break;
     case WM_DESTROY:
-        DeleteObject(g_title);
+        DeleteObject(g_text);
+        DeleteObject(g_path);
+        DeleteObject(g_page);
         break;
     }
     return FALSE;
@@ -101,7 +271,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     const auto info = resource(IDR_INFO);
     g_payload = readPayload(std::string(info.begin(), info.end()), resource(IDR_CAB));
+    ULONG_PTR drawing = 0;
+    Gdiplus::GdiplusStartupInput input;
+    if (Gdiplus::GdiplusStartup(&drawing, &input, nullptr) != Gdiplus::Ok) return 1;
+    auto label = resource(IDR_FONT_LABEL), text = resource(IDR_FONT_TEXT);
+    g_labels = std::make_unique<Gdiplus::PrivateFontCollection>();
+    g_labels->AddMemoryFont(label.data(), static_cast<int>(label.size()));
+    DWORD fonts = 0;
+    HANDLE added = AddFontMemResourceEx(text.data(), static_cast<DWORD>(text.size()), nullptr, &fonts);
     DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_MAIN), nullptr, window, 0);
+    if (added) RemoveFontMemResourceEx(added);
+    g_labels.reset();
+    Gdiplus::GdiplusShutdown(drawing);
     CoUninitialize();
     return 0;
 }
