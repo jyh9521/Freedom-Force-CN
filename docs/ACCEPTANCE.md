@@ -4,7 +4,7 @@
 
 | 项目 | 值 |
 |---|---|
-| 安装程序 `《自由力量》简体中文汉化补丁_v0.1.19.exe` | SHA-256 `bcb2b789ce9174eb21f8d12ada1bb4cae9765537107886bdfae96346e366b7c7` |
+| 安装程序 `《自由力量》简体中文汉化补丁_v0.1.19.exe` | SHA-256 `b96bb703ef2c04bde2b57f6e64544224cf55e7138016ef96fc52b232e8043a77` |
 | 插件 `dinput.dll` | SHA-256 `2dd5fab1bb8679ee31d2fc49740228a2f11ea0ae60180960f0d8da03d7b37ee8` |
 | `strings.dat` | SHA-256 `18b06541e0965fca1fd29edb9efa4b6db9b22538fa19c2cc48d098effae12a43` |
 | `captions.dat` | SHA-256 `325ff591c5cbe238e1eed6f9bafa1396099bda9eac4ac303bdf58eca35d79e3c` |

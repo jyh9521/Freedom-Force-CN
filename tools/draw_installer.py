@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT, UP = 2, 2  # size of the result, and how much larger everything is drawn first
 K = OUT * UP
 INK, PAPER, YELLOW, RED = (20, 18, 28), (246, 232, 200), (255, 214, 40), (222, 38, 44)
-LABELS = "安装更新修复卸载关闭改"
+LABELS = "安装更新修复卸载关闭改伯翎飞云"
 
 
 def places():

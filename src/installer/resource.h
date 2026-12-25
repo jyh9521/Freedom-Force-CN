@@ -7,6 +7,7 @@
 #define IDC_STATUS 204
 #define IDC_INSTALL 205
 #define IDC_REMOVE 206
+#define IDC_AUTHOR 207
 #define IDR_PAGE 112
 #define IDR_FONT_LABEL 113
 #define IDR_FONT_TEXT 114
@@ -14,6 +15,7 @@
 // Places in the window: x, y, width, height at 96 dpi. tools/draw_installer.py reads them too.
 #define R_WINDOW 0, 0, 720, 540
 #define R_FOLDER 36, 316, 520, 26
+#define R_AUTHOR 460, 282, 104, 25
 #define R_BROWSE 578, 308, 108, 42
 #define R_STATUS 44, 376, 632, 66
 #define R_INSTALL 254, 470, 144, 52

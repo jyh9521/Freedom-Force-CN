@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <objidl.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <algorithm>
 #include <memory>
@@ -16,6 +17,7 @@ static HFONT g_text, g_path;
 static HBITMAP g_page;        // the comic page behind everything, in the size of the window
 static double g_scale = 1;    // pixels of the window per pixel in resource.h
 static std::unique_ptr<Gdiplus::PrivateFontCollection> g_labels;
+static const wchar_t kHome[] = L"https://blog.blfy.cc/";
 static const COLORREF kPaper = RGB(255, 255, 255);
 
 struct Box { int x, y, w, h; };
@@ -69,6 +71,39 @@ static void paintPage(HDC to, int x, int y) {  // x, y: where the window begins,
     DeleteDC(from);
 }
 
+static void addText(Gdiplus::GraphicsPath& path, const std::wstring& text, double size, const Gdiplus::RectF& box) {
+    using namespace Gdiplus;
+    FontFamily family;
+    int found = 0;
+    if (g_labels) g_labels->GetFamilies(1, &family, &found);
+    StringFormat middle;
+    middle.SetAlignment(StringAlignmentCenter);
+    middle.SetLineAlignment(StringAlignmentCenter);
+    path.AddString(text.c_str(), -1, found ? &family : FontFamily::GenericSansSerif(), found ? FontStyleRegular : FontStyleBold,
+                   static_cast<REAL>(size * g_scale), box, &middle);
+}
+
+// The name that opens the author's page: underlined text on the page.
+static void paintLink(Gdiplus::Graphics& g, const DRAWITEMSTRUCT& d, const wchar_t* text) {
+    using namespace Gdiplus;
+    const REAL s = static_cast<REAL>(g_scale);
+    const Color color = (d.itemState & ODS_SELECTED) ? Color(222, 38, 44) : Color(34, 92, 190);
+    GraphicsPath path;
+    addText(path, text, 20, RectF(0, 0, static_cast<REAL>(d.rcItem.right), d.rcItem.bottom - 2 * s));
+    SolidBrush brush(color);
+    g.FillPath(&brush, &path);
+    RectF ink;
+    path.GetBounds(&ink);
+    Pen line(color, 2 * s);
+    const REAL y = d.rcItem.bottom - 2 * s;
+    g.DrawLine(&line, ink.X, y, ink.GetRight(), y);
+    if ((d.itemState & ODS_FOCUS) && !(d.itemState & ODS_NOFOCUSRECT)) {
+        Pen mark(Color(20, 18, 28), s);
+        mark.SetDashStyle(DashStyleDash);
+        g.DrawRectangle(&mark, s, s, d.rcItem.right - 2 * s, d.rcItem.bottom - 2 * s);
+    }
+}
+
 // A slanted box with a thick outline and a hard shadow. It moves onto its shadow while it is pressed.
 static void paintButton(HWND w, const DRAWITEMSTRUCT& d) {
     using namespace Gdiplus;
@@ -80,7 +115,13 @@ static void paintButton(HWND w, const DRAWITEMSTRUCT& d) {
     GetWindowRect(d.hwndItem, &place);
     MapWindowPoints(nullptr, w, reinterpret_cast<POINT*>(&place), 2);
     paintPage(memory, -place.left, -place.top);
-    {
+    wchar_t text[32];
+    GetWindowTextW(d.hwndItem, text, 32);
+    if (d.CtlID == IDC_AUTHOR) {
+        Graphics g(memory);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        paintLink(g, d, text);
+    } else {
         Graphics g(memory);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         const REAL s = static_cast<REAL>(g_scale), line = 3 * s, shadow = 5 * s, lean = 9 * s;
@@ -114,20 +155,10 @@ static void paintButton(HWND w, const DRAWITEMSTRUCT& d) {
             mark.SetDashStyle(DashStyleDash);
             g.DrawPolygon(&mark, inner, 4);
         }
-        wchar_t text[32];
-        GetWindowTextW(d.hwndItem, text, 32);
         std::wstring label = text;
         label = label.substr(0, label.find(L'('));  // the letter for the keyboard is not drawn
-        FontFamily family;
-        int found = 0;
-        if (g_labels) g_labels->GetFamilies(1, &family, &found);
-        StringFormat middle;
-        middle.SetAlignment(StringAlignmentCenter);
-        middle.SetLineAlignment(StringAlignmentCenter);
         GraphicsPath path;
-        const REAL size = (d.CtlID == IDC_BROWSE ? 19 : 25) * s;
-        path.AddString(label.c_str(), -1, found ? &family : FontFamily::GenericSansSerif(), found ? FontStyleRegular : FontStyleBold, size,
-                       RectF(x, y + s, r - x, b - y), &middle);
+        addText(path, label, d.CtlID == IDC_BROWSE ? 19 : 25, RectF(x, y + s, r - x, b - y));
         if (outlined) {
             Pen around(ink, 4.5f * s);
             around.SetLineJoin(LineJoinRound);
@@ -160,7 +191,7 @@ static void arrange(HWND w) {
     AdjustWindowRectEx(&r, static_cast<DWORD>(GetWindowLongW(w, GWL_STYLE)), FALSE, static_cast<DWORD>(GetWindowLongW(w, GWL_EXSTYLE)));
     const int cx = r.right - r.left, cy = r.bottom - r.top;
     SetWindowPos(w, nullptr, (area.left + area.right - cx) / 2, (area.top + area.bottom - cy) / 2, cx, cy, SWP_NOZORDER);
-    const struct { int id; Box box; } places[] = {{IDC_FOLDER, {R_FOLDER}}, {IDC_BROWSE, {R_BROWSE}}, {IDC_STATUS, {R_STATUS}},
+    const struct { int id; Box box; } places[] = {{IDC_FOLDER, {R_FOLDER}}, {IDC_BROWSE, {R_BROWSE}}, {IDC_STATUS, {R_STATUS}}, {IDC_AUTHOR, {R_AUTHOR}},
                                                  {IDC_INSTALL, {R_INSTALL}}, {IDC_REMOVE, {R_REMOVE}}, {IDCANCEL, {R_CLOSE}}};
     for (const auto& p : places) {
         const Box at = scaled(p.box);
@@ -231,6 +262,11 @@ static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM lp) {
         SetTextColor(reinterpret_cast<HDC>(wp), RGB(20, 18, 28));
         SetBkColor(reinterpret_cast<HDC>(wp), kPaper);
         return reinterpret_cast<INT_PTR>(GetStockObject(WHITE_BRUSH));
+    case WM_SETCURSOR:
+        if (GetDlgCtrlID(reinterpret_cast<HWND>(wp)) != IDC_AUTHOR) break;
+        SetCursor(LoadCursorW(nullptr, IDC_HAND));
+        SetWindowLongPtrW(w, DWLP_MSGRESULT, TRUE);
+        return TRUE;
     case WM_DRAWITEM:
         paintButton(w, *reinterpret_cast<const DRAWITEMSTRUCT*>(lp));
         return TRUE;
@@ -239,7 +275,7 @@ static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM lp) {
         case IDOK: {  // Enter presses the button that has the focus
             HWND at = GetFocus();
             const int id = GetDlgCtrlID(at);
-            if (id == IDC_BROWSE || id == IDC_INSTALL || id == IDC_REMOVE || id == IDCANCEL) SendMessageW(at, BM_CLICK, 0, 0);
+            if (id == IDC_BROWSE || id == IDC_INSTALL || id == IDC_REMOVE || id == IDC_AUTHOR || id == IDCANCEL) SendMessageW(at, BM_CLICK, 0, 0);
             return TRUE;
         }
         case IDC_FOLDER:
@@ -248,6 +284,13 @@ static INT_PTR CALLBACK window(HWND w, UINT message, WPARAM wp, LPARAM lp) {
         case IDC_BROWSE:
             browse(w);
             return TRUE;
+        case IDC_AUTHOR: {
+            // The installer runs as administrator; Explorer opens the page with the rights of the user.
+            wchar_t windows[MAX_PATH];
+            GetWindowsDirectoryW(windows, MAX_PATH);
+            ShellExecuteW(w, nullptr, (std::wstring(windows) + L"\\explorer.exe").c_str(), kHome, nullptr, SW_SHOWNORMAL);
+            return TRUE;
+        }
         case IDC_INSTALL:
         case IDC_REMOVE:
             apply(w, LOWORD(wp) == IDC_INSTALL);
