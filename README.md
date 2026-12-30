@@ -73,7 +73,7 @@ python tools/check_shown.py --game <游戏目录>
 pwsh -File tools/build_plugin.ps1
 python -m unittest discover -s tests
 python tests/test_engine.py --exe <修复包里的 fforce.exe> --game <游戏目录>
-python tools/build_installer.py --version 0.1.19 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
+python tools/build_installer.py --version 0.1.20 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
 ```
 
 游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。安装程序生成在 `dist`。
