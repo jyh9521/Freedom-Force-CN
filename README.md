@@ -3,7 +3,7 @@
 《自由力量》（Freedom Force，2002）Steam 版的简体中文汉化，同时整合了 Steam 社区流传的鼠标修复，并修正宽屏比例。
 
 > [!NOTE]
-> 目前是 0.1.20 测试版，可以在 [Releases](https://github.com/jyh9521/Freedom-Force-CN/releases) 下载。0.1.1 已经能在游戏里启动并显示中文，这一版新增的影片字幕、图片、镜头和鼠标处理还等待在游戏里确认。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
+> [Releases](https://github.com/jyh9521/Freedom-Force-CN/releases) 里是 0.1.20 测试版。0.1.20 用脚本辅助跑过全部关卡和片尾，发现的显示问题在 0.1.21 里改正，0.1.21 还没有发布。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
 
 ## 安装
 
@@ -73,10 +73,10 @@ python tools/check_shown.py --game <游戏目录>
 pwsh -File tools/build_plugin.ps1
 python -m unittest discover -s tests
 python tests/test_engine.py --exe <修复包里的 fforce.exe> --game <游戏目录>
-python tools/build_installer.py --version 0.1.20 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
+python tools/build_installer.py --version 0.1.21 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
 ```
 
-游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。安装程序生成在 `dist`。
+游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。不写 `--fix` 时取用游戏目录里的 `d3d8.dll`，并核对 SHA-256。安装程序生成在 `dist`。
 
 译文在 [strings.json](locales/zh-CN/strings.json) 和 [captions.json](locales/zh-CN/captions.json)，影片字幕的时间在 [subtitles.json](locales/zh-CN/subtitles.json)。译名见[名词表](locales/zh-CN/GLOSSARY.md)，写法见[翻译约定](locales/zh-CN/STYLE.md)。
 

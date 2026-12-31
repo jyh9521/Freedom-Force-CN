@@ -52,6 +52,24 @@ inline bool ClosingAscii(char c) {
     }
 }
 
+// A long text does not leave fewer characters than this on its last line; a short one is broken as before.
+constexpr int kLastLine = 4, kLongText = 16;
+
+// Tell whether a break at `at` would leave only a few characters for the last line of the paragraph.
+inline bool NearEnd(const char* text, int length, int at) {
+    while (length > at && (text[length - 1] == ' ' || text[length - 1] == '\r' || text[length - 1] == '\n' || !text[length - 1])) --length;
+    int left = 0;
+    for (int i = at; i < length && text[i] != '\r';) {
+        if (!High(text[i]) || i + 1 >= length || !High(text[i + 1])) return false;  // Latin text keeps its own breaks
+        const unsigned code = CodeAt(text + i);
+        if (!Closing(code) && !Opening(code) && ++left >= kLastLine) return false;
+        i += 2;
+    }
+    int before = 0;
+    for (int i = at; i > 0 && text[i - 1] != '\r'; i -= High(text[i - 1]) ? 2 : 1) ++before;
+    return before + left >= kLongText;
+}
+
 // Return the index of the last byte of the piece that starts at `from` and stays on one line. The result
 // is -1 when the piece runs to the end of the text, and `length` when a line end comes first. A piece of Latin text ends with its blank, as in the original game.
 inline int PieceEnd(const char* text, int length, int from) {
@@ -79,6 +97,7 @@ inline int PieceEnd(const char* text, int length, int from) {
         } else if (ClosingAscii(text[i])) {
             continue;
         }
+        if (NearEnd(text, length, i)) continue;
         return i - 1;
     }
 }

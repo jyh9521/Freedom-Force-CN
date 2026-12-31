@@ -6,10 +6,14 @@
    "steps": [
     {"clear": true},
     {"text": "炼金女", "quad": [20, 30, 250, 42, 250, 108, 8, 122], "font": "slab", "fill": "#ff0496", "edge": ["#000000", 3], "shadow": ["#000000", -2, 2], "turn": 2, "stretch": 2}]},
+  {"textures": [["cutscenes:Art/library/cut_scenes/Alchemiss/textures/01_alchemiss.tga"]],
+   "steps": [
+    {"erase": [46, 102, 77, 102, 77, 110, 66, 110, 60, 110, 46, 111], "fill": "#226a9c"},
+    {"text": "化学", "box": [48, 97, 76, 110], "font": "sans", "fill": "#000000", "gap": 0.08}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Alchemiss/textures/01_jock03top.tga"]],
    "steps": [
-    {"erase": [48, 156, 158, 156, 158, 192, 48, 192], "ink": ["#000000"], "near": 60, "grow": 2},
-    {"text": "市队", "quad": [50, 158, 156, 158, 152, 192, 46, 192], "font": "slab", "fill": "#0c0c0c", "lean": 0.08, "gap": 0.2, "stretch": 2}]},
+    {"erase": [48, 158, 158, 158, 158, 192, 48, 192], "ink": ["#000000"], "near": 60, "grow": 2},
+    {"text": "市队", "quad": [50, 158, 156, 158, 152, 192, 46, 192], "font": "sans", "fill": "#0c0c0c", "lean": 0.08, "gap": 0.2, "stretch": 2}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Alchemiss/textures/03_slam.tga"]],
    "steps": [
     {"clear": true},
@@ -32,7 +36,7 @@
     {"text": "轰隆！", "quad": [6, 96, 246, 10, 250, 148, 18, 246], "font": "slab", "fill": "#fe0000", "edge": ["#000000", 3], "shadow": ["#000000", -3, 8], "turn": 3}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Alchemiss/textures/15_splash01.tga"]],
    "steps": [
-    {"erase": [18, 12, 232, 12, 232, 68, 120, 76, 80, 88, 18, 88], "ink": ["#ff0496"], "near": 110, "grow": 2, "fill": "#000000"},
+    {"erase": [18, 12, 232, 12, 232, 78, 120, 86, 80, 90, 18, 90], "ink": ["#ff0496"], "near": 110, "grow": 2, "fill": "#000000"},
     {"text": "炼金女", "quad": [34, 14, 226, 26, 226, 72, 24, 84], "font": "slab", "fill": "#ff0496", "stretch": 2, "gap": 0.1}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Eldiablo/textures/00_eldiablo1.tga", "cutscenes:Art/library/cut_scenes/Eldiablo/textures/00_eldiablo2.tga"]],
    "steps": [
@@ -239,21 +243,25 @@
    "steps": [
     {"clear": true},
     {"text": "轰隆！", "quad": [8, 26, 504, 26, 440, 236, 62, 232], "font": "slab", "fill": "#ff0e64", "edge": ["#000000", 4], "shadow": ["#9608ff", 0, -16], "shadow_edge": ["#000000", 2]}]},
-  {"textures": [["cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb01.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb02.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb03.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb04.tga"]],
+  {"textures": [["cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb01.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb02.tga"], ["cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb03.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mb04.tga"]],
    "steps": [
     {"clear": true},
-    {"text": "机甲人", "quad": [14, 10, 1010, 10, 1010, 240, 14, 240], "fill": "#2a4cc4", "edge": ["#000000", 4], "font": "slab", "stretch": 2.4, "gap": 0.1}]},
-  {"textures": [["cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg01.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg02.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg03.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg04.tga"]],
+    {"text": "机甲", "quad": [10, 10, 502, 10, 502, 236, 10, 236], "fill": "#2a4cc4", "edge": ["#000000", 4], "shadow": ["#28b4ff", 0, 10], "shadow_edge": ["#000000", 2], "font": "slab", "stretch": 2.4, "gap": 0.1},
+    {"text": "人", "quad": [10, 266, 502, 266, 502, 492, 10, 492], "fill": "#2a4cc4", "edge": ["#000000", 4], "shadow": ["#28b4ff", 0, 10], "shadow_edge": ["#000000", 2], "font": "slab", "stretch": 2.4, "gap": 0.1}]},
+  {"textures": [["cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg01.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg02.tga"], ["cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg03.tga", "cutscenes:Art/library/cut_scenes/Manbot/textures/14_mbg04.tga"]],
    "steps": [
-    {"erase": [0, 0, 1024, 256], "fill": "#000000"},
-    {"text": "机甲人", "quad": [14, 20, 1010, 20, 1010, 250, 14, 250], "fill": "#0a3c78", "blur": 14, "font": "slab", "stretch": 2.4, "gap": 0.1},
-    {"text": "机甲人", "quad": [14, 14, 1010, 14, 1010, 244, 14, 244], "fill": "#1c78b4", "blur": 5, "font": "slab", "stretch": 2.4, "gap": 0.1},
-    {"text": "机甲人", "quad": [14, 10, 1010, 10, 1010, 240, 14, 240], "fill": "#2a4cc4", "blur": 1.5, "font": "slab", "stretch": 2.4, "gap": 0.1}]},
+    {"erase": [0, 0, 512, 512], "fill": "#000000"},
+    {"text": "机甲", "quad": [10, 20, 502, 20, 502, 250, 10, 250], "fill": "#0a3c78", "blur": 14, "font": "slab", "stretch": 2.4, "gap": 0.1},
+    {"text": "人", "quad": [10, 276, 502, 276, 502, 506, 10, 506], "fill": "#0a3c78", "blur": 14, "font": "slab", "stretch": 2.4, "gap": 0.1},
+    {"text": "机甲", "quad": [10, 14, 502, 14, 502, 244, 10, 244], "fill": "#1c78b4", "blur": 5, "font": "slab", "stretch": 2.4, "gap": 0.1},
+    {"text": "人", "quad": [10, 270, 502, 270, 502, 500, 10, 500], "fill": "#1c78b4", "blur": 5, "font": "slab", "stretch": 2.4, "gap": 0.1},
+    {"text": "机甲", "quad": [10, 10, 502, 10, 502, 240, 10, 240], "fill": "#2a4cc4", "blur": 1.5, "font": "slab", "stretch": 2.4, "gap": 0.1},
+    {"text": "人", "quad": [10, 266, 502, 266, 502, 496, 10, 496], "fill": "#2a4cc4", "blur": 1.5, "font": "slab", "stretch": 2.4, "gap": 0.1}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Manowar/textures/00_man.tga"]],
    "steps": [
     {"clear": true},
     {"text": "战", "quad": [18, 8, 230, 8, 230, 120, 18, 120], "edge": ["#000000", 4], "font": "slab", "fill": "#1e820c", "rough": 0.1, "stretch": 1.8},
-    {"text": "舰", "quad": [18, 136, 230, 136, 230, 250, 18, 250], "edge": ["#000000", 4], "font": "slab", "fill": "#1e820c", "rough": 0.1, "stretch": 1.8}]},
+    {"text": "侠", "quad": [18, 136, 230, 136, 230, 250, 18, 250], "edge": ["#000000", 4], "font": "slab", "fill": "#1e820c", "rough": 0.1, "stretch": 1.8}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Manowar/textures/00_sea.tga"]],
    "size": [404, 128],
    "parts": [[0, 0, 183, 64, 0, 64], [42, 64, 214, 64, 190, 64], [183, 0, 63, 64, 331, 0]],
@@ -268,7 +276,7 @@
    "steps": [
     {"clear": true},
     {"stamp": [0, 30, 54, 30, 54, 90, 0, 90]},
-    {"text": "侠", "quad": [60, 8, 124, 8, 122, 118, 62, 118], "edge": ["#000000", 3], "font": "slab", "fill": "#1e820c", "rough": 0.1, "stretch": 1.8}]},
+    {"text": "舰", "quad": [60, 8, 124, 8, 122, 118, 62, 118], "edge": ["#000000", 3], "font": "slab", "fill": "#1e820c", "rough": 0.1, "stretch": 1.8}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/Manowar/textures/01_boat.tga"]],
    "steps": [
     {"erase": [80, 156, 184, 156, 184, 184, 80, 184], "ink": ["#000000"], "near": 70, "grow": 2, "fill": "gradient", "avoid": ["#000000"]},
@@ -375,7 +383,7 @@
     {"text": "哈！", "quad": [10, 34, 118, 10, 116, 96, 26, 114], "font": "slab", "fill": "#ff0e64", "edge": ["#000000", 4]}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/The_Ant/textures/04_nrgx.tga"]],
    "steps": [
-    {"erase": [22, 164, 152, 164, 152, 224, 22, 224], "ink": ["#74f080", "#e6f566", "#000000", "#a0f070"], "near": 75, "grow": 2, "fill": "inpaint", "radius": 6},
+    {"erase": [22, 157, 152, 157, 152, 224, 22, 224], "ink": ["#74f080", "#e6f566", "#000000", "#a0f070"], "near": 75, "grow": 2, "fill": "inpaint", "radius": 6},
     {"text": "滋啦！！", "quad": [30, 168, 146, 176, 142, 218, 26, 212], "font": "slab", "fill": ["#66ee88", "#e6f566", "#f2f56a", "#66ee88"], "edge": ["#000000", 2], "glow": ["#c010d0", 2], "turn": 3, "hop": 0.03, "rough": 0.12}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/The_Ant/textures/05_arf.tga"]],
    "steps": [
@@ -394,10 +402,17 @@
     {"text": "老爹", "quad": [78, 89, 101, 81, 101, 90, 78, 98.5], "font": "sans", "weight": 900, "fill": "#c81818"},
     {"text": "糖果", "quad": [78, 99.5, 101, 91, 101, 99.5, 78, 108], "font": "sans", "weight": 900, "fill": "#c81818"},
     {"text": "烟草店", "quad": [201, 40.5, 227, 33, 228, 39.5, 202, 47], "font": "sans", "weight": 500, "fill": "#d8d020"}]},
+  {"textures": [["cutscenes:Art/library/cut_scenes/The_Ant/textures/12_jerk3a.tga"]],
+   "steps": [
+    {"erase": [116.5, 109.5, 134, 120.5, 134, 125.5, 127, 125, 120, 126, 115, 128, 111, 128.5, 107, 125.5, 112.5, 115.5], "fill": "#ffffff"},
+    {"erase": [114, 109, 116, 109, 116, 113, 114, 113], "ink": ["#801000", "#400800", "#e02000"], "near": 60, "fill": "#303030"},
+    {"erase": [110, 114, 113, 114, 113, 119, 110, 119], "ink": ["#001080", "#000840"], "near": 60, "fill": "#404040"},
+    {"text": "小吃", "quad": [116, 110, 132.5, 119.5, 128, 127.5, 111.5, 118], "font": "sans", "fill": "#a01808", "gap": 0.02}]},
   {"textures": [["cutscenes:Art/library/cut_scenes/The_Ant/textures/12_back2.tga"]],
    "steps": [
     {"erase": [127, 35, 226, 35, 226, 68, 182, 68, 180, 76, 164, 76, 160, 68, 127, 68], "ink": ["#fc3c10", "#f04010", "#902010", "#701804"], "near": 70, "grow": 1, "fill": [{"tone": "#f0a868", "near": 95}, {"tone": "#fff4ec", "near": 90, "shape": [172, 30, 200, 30, 186, 60, 180, 80, 172, 106, 146, 106, 150, 76, 158, 56]}, {"tone": "#107808", "near": 70, "shape": [128, 36, 141, 36, 137, 41, 139, 43, 135, 46, 137, 49, 132, 50, 133, 53, 128, 54, 129, 57, 124, 58, 122, 62, 118, 62]}, {"tone": "#8c7060", "near": 6, "line": [184, 27, 146, 75], "width": 1}, {"tone": "#8c7060", "near": 6, "line": [187, 27, 149, 75], "width": 1}, {"tone": "#8c7060", "near": 6, "line": [190, 27, 152, 75], "width": 1}, {"tone": "#8c7060", "near": 6, "line": [193, 27, 155, 75], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [216, 38, 166, 101], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [219, 38, 169, 101], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [222, 38, 172, 101], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [225, 38, 175, 101], "width": 1}]},
     {"erase": [151.5, 76, 222, 76, 214, 82, 206, 93, 205, 106, 168, 106, 165, 102.5, 151.5, 100], "fill": [{"tone": "#e88c40", "near": 95}, {"tone": "#fff4ec", "near": 90, "shape": [172, 30, 200, 30, 186, 60, 180, 80, 172, 106, 146, 106, 150, 76, 158, 56]}, {"tone": "#8c7060", "near": 6, "line": [184, 27, 146, 75], "width": 1}, {"tone": "#8c7060", "near": 6, "line": [187, 27, 149, 75], "width": 1}, {"tone": "#8c7060", "near": 6, "line": [190, 27, 152, 75], "width": 1}, {"tone": "#8c7060", "near": 6, "line": [193, 27, 155, 75], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [216, 38, 166, 101], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [219, 38, 169, 101], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [222, 38, 172, 101], "width": 1}, {"tone": "#a0602c", "near": 6, "line": [225, 38, 175, 101], "width": 1}], "ink": ["#fc3c10", "#f04010", "#902010", "#701804"], "near": 70, "grow": 1},
+    {"erase": [208, 83, 226, 83, 226, 97, 208, 97], "ink": ["#fc3c10", "#c83210"], "near": 42, "grow": 0, "fill": "#e07214"},
     {"text": "老爹", "quad": [140, 38, 222, 38, 222, 66, 136, 66], "font": "comic", "weight": 0, "fill": "#fc3c10", "edge": ["#701804", 1], "mirror": true, "gap": 0.2, "stretch": 1.4},
     {"text": "糖果", "quad": [166, 76, 206, 76, 204, 106, 166, 104], "font": "comic", "weight": 0, "fill": "#fc3c10", "edge": ["#701804", 0.6], "mirror": true, "stretch": 1.4},
     {"erase": [92, 180, 105, 172.8, 112, 170.3, 121, 165, 127, 160.8, 131.5, 158.5, 132, 192.5, 118, 205, 104, 214, 97, 221, 93, 222], "fill": [{"tone": "#ffffff", "near": 60}, {"tone": "#808080", "near": 6, "line": [92, 181, 103, 189], "width": 1}, {"tone": "#808080", "near": 6, "line": [91, 183, 97, 197], "width": 1}, {"tone": "#808080", "near": 6, "line": [131, 162, 129, 172], "width": 1}, {"tone": "#202020", "near": 6, "line": [106, 208, 97, 223], "width": 1.4}]},

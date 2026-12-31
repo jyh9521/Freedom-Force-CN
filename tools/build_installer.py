@@ -1,6 +1,6 @@
 """Pack the translation into a single-file installer and test its file operations.
 
-usage: build_installer.py --version TEXT --fix FIX_ZIP [--game GAME_DIR]
+usage: build_installer.py --version TEXT [--fix FIX_ZIP] [--game GAME_DIR]
 
 Needs build/package from build_font.py, build_text.py, build_subtitles.py and build_images.py, build/pictures
 from redraw.py, build/bin/dinput.dll from build_plugin.ps1 and the MSVC x86 build tools. FIX_ZIP is
@@ -152,19 +152,25 @@ def whole_test(game):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--version", required=True)
-    p.add_argument("--fix", type=Path, required=True)
+    p.add_argument("--fix", type=Path, help="without it the d3d8.dll in the game folder is taken")
     p.add_argument("--game", type=Path, default=catalog.GAME)
     a = p.parse_args()
     inputs = json.loads((ROOT / "inputs.json").read_text(encoding="utf-8"))["files"]
-    if sha(a.fix.read_bytes()) != inputs["freedom_force_mouse_fix.zip"]["sha256"]:
-        raise SystemExit("build_installer: the mouse fix is not the expected file")
+    if a.fix:
+        if sha(a.fix.read_bytes()) != inputs["freedom_force_mouse_fix.zip"]["sha256"]:
+            raise SystemExit("build_installer: the mouse fix is not the expected file")
+        with zipfile.ZipFile(a.fix) as z:
+            wrapper = z.read("d3d8.dll")
+    else:
+        wrapper = (a.game / "d3d8.dll").read_bytes()
+    if sha(wrapper) != inputs["d3d8.dll"]["sha256"]:
+        raise SystemExit("build_installer: d3d8.dll is not the expected file")
     old = build_font.problems(ROOT / "build/bin/dinput.dll", PACKAGE)
     if old:
         raise SystemExit("build_installer: run build_font.py and then build_plugin.ps1 again: " + "; ".join(old))
     WORK.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(a.fix) as z:
-        (WORK / "d3d8.dll").write_bytes(z.read("d3d8.dll"))
-        fixed = sha(z.read("fforce.exe"))
+    (WORK / "d3d8.dll").write_bytes(wrapper)
+    fixed = inputs["fixed fforce.exe"]["sha256"]
     licenses = b"d3d8.dll: d3d8to9, https://github.com/crosire/d3d8to9\r\n\r\n" + (ROOT / "assets/licenses/d3d8to9.txt").read_bytes()
     for name in fonts.LICENSES:
         licenses += b"\r\n\r\nLetters in Data/Art: %s\r\n\r\n" % name.encode() + fonts.license_path(fonts.FONT_DIR, name).read_bytes()

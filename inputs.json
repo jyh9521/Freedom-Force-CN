@@ -25,6 +25,14 @@
       "url": "https://bold-sunset-b561.fgsfds-3dd.workers.dev/superheater/freedom_force_mouse_fix.zip",
       "sha256": "01b6337062efc6d900de1c58df579415bcca0b26987d64cd077c8fe0eac248de"
     },
+    "d3d8.dll": {
+      "origin": "鼠标修复包里的 d3d8.dll，开源的 d3d8to9",
+      "sha256": "1e0096ed7a5c8e19f7840cc8117bc40899300632da077ce66f74ebcd250a5038"
+    },
+    "fixed fforce.exe": {
+      "origin": "鼠标修复包里的 fforce.exe，只用来认出旧版补丁换过的主程序",
+      "sha256": "75860574fbd58a7a284e76cfd986f0d73caa13010173a6fb31245771a1200475"
+    },
     "freedom_force_widescreen.zip": {
       "origin": "Steam 讨论帖里的宽屏修复",
       "url": "https://bold-sunset-b561.fgsfds-3dd.workers.dev/superheater/freedom_force_widescreen.zip",

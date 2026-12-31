@@ -30,6 +30,7 @@ HEADINGS = {
     "layer2/attributes/textures/attributes.tga": ("一种特性", "特性"),
     "layer2/select_an_attribute/textures/an_attributes.tga": ("一种特性", "特性"),
     "layer2/cost/textures/cost.tga": ("花费",),
+    "layer2/cp/textures/cp.tga": ("点数",),
     "layer2/characters/textures/characters.tga": ("角色", "材质"),
     "layer2/material/textures/material.tga": ("角色", "材质"),
     "layer2/select_a_power/textures/a_power.tga": ("一种能力", "一个模型"),
@@ -46,7 +47,7 @@ HEADINGS = {
     "load/textures/loading.tga": ("正在载入", "……"),
     "loading/textures/loading.tga": ("正在载入", "……"),
 }
-ORIGINS = ("Eldiablo", "The_Bullet", "Eve", "Minute_Man", "Manowar", "The_Ant", "Mentor")
+ORIGINS = tuple(who + "/textures/00_origin.tga" for who in ("Eldiablo", "The_Bullet", "Eve", "Minute_Man", "Manowar", "The_Ant", "Mentor")) + ("Law/textures/LAW_0_origin.tga",)
 ORIGIN_GAP = 145  # wide enough for the cut between the third and the fourth character
 LOGO = [UI + "mg_ff_team_main/textures/ff_logo_0%d.tga" % i for i in (1, 2)]  # left and right half
 SPLIT = ("Alchemiss", "Manbot")
@@ -201,7 +202,7 @@ def draw(game):
             im = old(art, UI + name)
             result[UI + name] = im, heading(im, words)
         for who in ORIGINS:
-            name = CUT + who + "/textures/00_origin.tga"
+            name = CUT + who
             im = old(cut, name)
             result[name] = im, origin(im)
         for who in SPLIT:
