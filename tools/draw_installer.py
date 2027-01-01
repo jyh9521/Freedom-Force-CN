@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from fontTools.pens.recordingPen import RecordingPen
+from fontTools.svgLib.path import parse_path
 from PIL import Image, ImageDraw, ImageFont
 
 import fonts
@@ -20,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT, UP = 2, 2  # size of the result, and how much larger everything is drawn first
 K = OUT * UP
 INK, PAPER, YELLOW, RED = (20, 18, 28), (246, 232, 200), (255, 214, 40), (222, 38, 44)
-LABELS = "安装更新修复卸载关闭改伯翎飞云"
+LABELS = "安装更新修复卸载关闭改"
 
 
 def places():
@@ -170,6 +172,25 @@ def label_font(target):
     """The characters on the buttons, for the font inside of the installer."""
     subprocess.run([sys.executable, "-m", "fontTools.subset", str(fonts.FONT_DIR / "ZCOOLQingKeHuangYou-Regular.ttf"),
                     "--text=" + LABELS, "--output-file=" + str(target), "--name-IDs=*"], check=True)
+
+
+def icons(target):
+    """The outlines of assets/icons as C++ tables, scaled to a square of one unit."""
+    out = ["// Font Awesome Free, CC BY 4.0. Written by tools/draw_installer.py.", "struct IconPart { char kind; float v[6]; };"]
+    for name, table in (("blog", "kBlogIcon"), ("bilibili", "kBilibiliIcon")):
+        svg = (ROOT / "assets/icons" / (name + ".svg")).read_text(encoding="utf-8")
+        x, y, w, h = (float(v) for v in re.search(r'viewBox="([^"]+)"', svg)[1].split())
+        size = max(w, h)
+        pen = RecordingPen()
+        parse_path(re.search(r'<path d="([^"]+)"', svg)[1], pen)
+        out.append("static const IconPart %s[] = {" % table)
+        for kind, places in pen.value:
+            if kind not in ("moveTo", "lineTo", "curveTo", "closePath", "endPath"):
+                raise SystemExit("draw_installer: %s.svg has a %s" % (name, kind))
+            values = [v for px, py in places for v in ((px - x + (size - w) / 2) / size, (py - y + (size - h) / 2) / size)]
+            out.append("    {'%s', {%s}}," % ({"moveTo": "M", "lineTo": "L", "curveTo": "C"}.get(kind, "Z"), ", ".join("%.5ff" % v for v in values) or "0"))
+        out.append("};")
+    target.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

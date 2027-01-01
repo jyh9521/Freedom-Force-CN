@@ -103,7 +103,7 @@ def payload(version, original, fixed, files, pictures, game, name):
 
 def compile_all():
     flags = "/nologo /std:c++17 /W4 /WX /O2 /MT /EHsc /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601"
-    libs = "gdiplus.lib user32.lib gdi32.lib advapi32.lib ole32.lib shell32.lib setupapi.lib bcrypt.lib"
+    libs = "comctl32.lib gdiplus.lib user32.lib gdi32.lib advapi32.lib ole32.lib shell32.lib setupapi.lib bcrypt.lib"
     script = WORK / "build.cmd"
     script.write_text("\n".join((
         "@echo off", environment(), "rc /nologo installer.rc || exit /b 1",
@@ -174,6 +174,7 @@ def main():
     licenses = b"d3d8.dll: d3d8to9, https://github.com/crosire/d3d8to9\r\n\r\n" + (ROOT / "assets/licenses/d3d8to9.txt").read_bytes()
     for name in fonts.LICENSES:
         licenses += b"\r\n\r\nLetters in Data/Art: %s\r\n\r\n" % name.encode() + fonts.license_path(fonts.FONT_DIR, name).read_bytes()
+    licenses += b"\r\n\r\nIcons in the installer: Font Awesome Free 6.7.2, https://fontawesome.com, CC BY 4.0\r\n\r\n" + (ROOT / "assets/licenses/fontawesome.txt").read_bytes()
     (WORK / "licenses.txt").write_bytes(licenses)
     files = {"ffcn-licenses.txt": WORK / "licenses.txt", "dinput.dll": ROOT / "build/bin/dinput.dll", "ffcn.ini": ROOT / "assets/ffcn.ini", "d3d8.dll": WORK / "d3d8.dll"}
     for path in sorted(PACKAGE.rglob("*")):
@@ -192,6 +193,7 @@ def main():
     icon(WORK / "app.ico")
     draw_installer.page(a.version, WORK / "page.png")
     draw_installer.label_font(WORK / "label.ttf")
+    draw_installer.icons(WORK / "icons.h")
     shutil.copyfile(fonts.FONT_DIR / "ZCOOLKuaiLe-Regular.ttf", WORK / "text.ttf")
     numbers = (a.version.split(".") + ["0"] * 4)[:4]
     (WORK / "version.h").write_text('#define VERSION_NUMBERS %s\n#define VERSION_TEXT "%s"\n' % (",".join(numbers), a.version))
