@@ -201,7 +201,7 @@ def main():
     compile_all()
     small_test()
     whole_test(a.game)
-    target = ROOT / "dist" / ("《自由力量》简体中文汉化补丁_v%s.exe" % a.version)
+    target = ROOT / "dist" / ("FreedomForce-zh-CN-v%s.exe" % a.version)
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(WORK / "installer.exe", target)
     print("%s, %d files, %d bytes, sha256 %s" % (target.name, len(files) + len(pictures), target.stat().st_size, sha(target.read_bytes())))
