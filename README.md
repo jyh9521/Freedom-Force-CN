@@ -3,7 +3,7 @@
 《自由力量》（Freedom Force，2002）Steam 版的简体中文汉化，同时整合了 Steam 社区流传的鼠标修复，并修正宽屏比例。
 
 > [!NOTE]
-> [Releases](https://github.com/jyh9521/Freedom-Force-CN/releases) 里是 0.1.21 测试版。0.1.20 用脚本辅助跑过全部任务和片尾，发现的显示问题已在 0.1.21 里改正。译文逐条对照英文翻译，还没有经人复核。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
+> [Releases](https://github.com/jyh9521/Freedom-Force-CN/releases) 里是 0.1.21 测试版。0.1.20 用脚本辅助跑过全部任务和片尾，发现的显示问题已在 0.1.21 里改正。译文逐条对照英文翻译，已逐条审阅，并已实际通关。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
 
 ## 安装
 
