@@ -1,15 +1,15 @@
 # 《自由力量》简体中文汉化
 
-《自由力量》（Freedom Force，2002）Steam 版的简体中文汉化，同时整合了 Steam 社区流传的鼠标修复，并修正宽屏比例。
+《自由力量》（Freedom Force，2002）Steam 版和 GOG 版的简体中文汉化，同时整合了 Steam 社区流传的鼠标修复，并修正宽屏比例。
 
 > [!NOTE]
-> [Releases](https://github.com/jyh9521/Freedom-Force-CN/releases) 里是 0.1.21 测试版。0.1.20 用脚本辅助跑过全部任务和片尾，发现的显示问题已在 0.1.21 里改正。译文逐条对照英文翻译，已逐条审阅，并已实际通关。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
+> [Releases](https://github.com/jyh9521/Freedom-Force-CN/releases) 里是 0.1.21 测试版，只支持 Steam 版；GOG 版从 0.1.22 起支持。0.1.20 用脚本辅助跑过全部任务和片尾，发现的显示问题已在 0.1.21 里改正。译文逐条对照英文翻译，已逐条审阅，并已实际通关。已完成的检查和游戏内检查步骤见[验收记录](docs/ACCEPTANCE.md)。
 
 ## 安装
 
-1. 从 Steam 安装游戏，启动一次英文版，确认能进主菜单，然后退出。
-2. 下载并运行 `FreedomForce-zh-CN-v0.1.21.exe`，确认游戏目录，点“安装”。装过旧版的点“更新”。
-3. 照常从 Steam 启动。
+1. 安装 Steam 版或 GOG 版游戏，启动一次英文版，确认能进主菜单，然后退出。
+2. 下载并运行 `FreedomForce-zh-CN-v0.1.21.exe`，确认游戏目录，点“安装”。装过旧版的点“更新”。两个版本都装了时默认选 Steam 版，要装到 GOG 版就点“更改”。
+3. 照常启动游戏。
 
 安装程序是单个文件，不用另外装运行库，也不用联网。鼠标修复已经包含在汉化里。
 
@@ -19,7 +19,7 @@
 - 添加 `Data\Lang\Chinese`，以及 `Data\Art` 里的中文字库和图片。
 - 原来的资源包和 `fforce.exe` 不改动。0.1.1 及更早的版本换过 `fforce.exe`，更新时不动它，卸载时还原。
 
-卸载时再次运行安装程序，点“卸载”。如果用 Steam 验证过文件，再运行安装程序点“修复”。
+卸载时再次运行安装程序，点“卸载”。如果用 Steam 或 GOG Galaxy 验证过文件，再运行安装程序点“修复”。
 
 ## 汉化范围
 
@@ -72,11 +72,11 @@ python tools/redraw.py --game <游戏目录>
 python tools/check_shown.py --game <游戏目录>
 pwsh -File tools/build_plugin.ps1
 python -m unittest discover -s tests
-python tests/test_engine.py --exe <修复包里的 fforce.exe> --game <游戏目录>
-python tools/build_installer.py --version 0.1.21 --fix <freedom_force_mouse_fix.zip> --game <游戏目录>
+python tests/test_engine.py --exe <GOG 版的 fforce.exe> --game <游戏目录>
+python tools/build_installer.py --version 0.1.22 --fix <freedom_force_mouse_fix.zip> --game <游戏目录> --gog <GOG 版目录>
 ```
 
-游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。不写 `--fix` 时取用游戏目录里的 `d3d8.dll`，并核对 SHA-256。安装程序生成在 `dist`。
+游戏目录要是没有装过汉化的英文版。输入文件的来源和 SHA-256 见 [inputs.json](inputs.json)。`test_engine.py` 也可以用修复包里的 `fforce.exe`，两者相同。`--gog` 可以省略，写上时会用 GOG 版再测一遍安装。不写 `--fix` 时取用游戏目录里的 `d3d8.dll`，并核对 SHA-256。安装程序生成在 `dist`。
 
 译文在 [strings.json](locales/zh-CN/strings.json) 和 [captions.json](locales/zh-CN/captions.json)，影片字幕的时间在 [subtitles.json](locales/zh-CN/subtitles.json)。译名见[名词表](locales/zh-CN/GLOSSARY.md)，写法见[翻译约定](locales/zh-CN/STYLE.md)。
 

@@ -1,13 +1,13 @@
 """Pack the translation into a single-file installer and test its file operations.
 
-usage: build_installer.py --version TEXT [--fix FIX_ZIP] [--game GAME_DIR]
+usage: build_installer.py --version TEXT [--fix FIX_ZIP] [--game GAME_DIR] [--gog GAME_DIR]
 
 Needs build/package from build_font.py, build_text.py, build_subtitles.py and build_images.py, build/pictures
 from redraw.py, build/bin/dinput.dll from build_plugin.ps1 and the MSVC x86 build tools. FIX_ZIP is
 freedom_force_mouse_fix.zip; only its open source d3d8.dll goes into the installer. Of the pictures from
 redraw.py the installer holds the difference to the game's own ones, which are read from the game when it is
 installed. The finished package is also installed into a temporary folder that holds copies of
-the files the installer reads.
+the files the installer reads, from the Steam version in --game and from the GOG version in --gog.
 """
 import argparse
 import hashlib
@@ -154,6 +154,7 @@ def main():
     p.add_argument("--version", required=True)
     p.add_argument("--fix", type=Path, help="without it the d3d8.dll in the game folder is taken")
     p.add_argument("--game", type=Path, default=catalog.GAME)
+    p.add_argument("--gog", type=Path, help="the GOG version, to test the finished package with it too")
     a = p.parse_args()
     inputs = json.loads((ROOT / "inputs.json").read_text(encoding="utf-8"))["files"]
     if a.fix:
@@ -170,7 +171,7 @@ def main():
         raise SystemExit("build_installer: run build_font.py and then build_plugin.ps1 again: " + "; ".join(old))
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "d3d8.dll").write_bytes(wrapper)
-    fixed = inputs["fixed fforce.exe"]["sha256"]
+    fixed = inputs["GOG fforce.exe"]["sha256"]
     licenses = b"d3d8.dll: d3d8to9, https://github.com/crosire/d3d8to9\r\n\r\n" + (ROOT / "assets/licenses/d3d8to9.txt").read_bytes()
     for name in fonts.LICENSES:
         licenses += b"\r\n\r\nLetters in Data/Art: %s\r\n\r\n" % name.encode() + fonts.license_path(fonts.FONT_DIR, name).read_bytes()
@@ -200,7 +201,9 @@ def main():
     payload(a.version, inputs["fforce.exe"]["sha256"], fixed, files, pictures, a.game, "payload")
     compile_all()
     small_test()
-    whole_test(a.game)
+    for game in (a.game, a.gog):
+        if game:
+            whole_test(game)
     target = ROOT / "dist" / ("FreedomForce-zh-CN-v%s.exe" % a.version)
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(WORK / "installer.exe", target)

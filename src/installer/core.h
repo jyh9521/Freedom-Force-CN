@@ -12,7 +12,8 @@ struct PayloadFile {
 
 struct Payload {
     std::string version;
-    std::string originalExe, fixedExe;  // SHA-256 of fforce.exe from Steam and from the mouse fix that versions up to 0.1.1 put in its place
+    std::string originalExe, fixedExe;  // SHA-256 of fforce.exe from Steam, and of the one from GOG.
+                                      // The latter is also in the mouse fix; versions up to 0.1.1 put it in the place of the former
     std::vector<PayloadFile> files;     // named f000, f001, ... in the cabinet
     std::vector<unsigned char> cab;
 };
@@ -24,7 +25,7 @@ enum class State {
     WrongExe,      // fforce.exe is neither of the two known versions
     Ready,         // nothing installed yet
     Installed,     // this version is installed
-    Incomplete,    // this version, but a file is missing, for example after a file check in Steam
+    Incomplete,    // this version, but a file is missing, for example after a file check in Steam or GOG Galaxy
     OtherVersion,  // another version that this installer wrote
     Foreign,       // a file with one of our names that the installer did not write, or that was changed later
 };

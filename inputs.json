@@ -29,8 +29,8 @@
       "origin": "鼠标修复包里的 d3d8.dll，开源的 d3d8to9",
       "sha256": "1e0096ed7a5c8e19f7840cc8117bc40899300632da077ce66f74ebcd250a5038"
     },
-    "fixed fforce.exe": {
-      "origin": "鼠标修复包里的 fforce.exe，只用来认出旧版补丁换过的主程序",
+    "GOG fforce.exe": {
+      "origin": "GOG 版。鼠标修复包里的 fforce.exe 与它相同，0.1.1 及更早的版本换上的也是这个文件",
       "sha256": "75860574fbd58a7a284e76cfd986f0d73caa13010173a6fb31245771a1200475"
     },
     "freedom_force_widescreen.zip": {

@@ -2,7 +2,7 @@
 
 usage: test_engine.py --exe FFORCE_EXE [--game GAME_DIR]
 
---exe is the unwrapped executable of the mouse fix. The tests run with it and with a copy whose seven
+--exe is the executable of the GOG version, which is also the one of the mouse fix. The tests run with it and with a copy whose seven
 changed bytes are the original ones again. The game folder is only read; the files are put together in
 build/engine.
 """

@@ -147,6 +147,12 @@ int wmain(int argc, wchar_t** argv) {
     write(root + L"fforce.exe.original", "original program");
     CHECK(install(game, p).ok && inspect(game, p) == State::Installed && uninstall(game, p).ok && snapshot(game) == clean);
 
+    // The program from GOG is the one of the mouse fix. It is never touched.
+    write(exe, fixed);
+    const std::string gog = snapshot(game);
+    CHECK(inspect(game, p) == State::Ready && install(game, p).ok && inspect(game, p) == State::Installed && exeOf(game, p) == Exe::Fixed);
+    CHECK(!there(root + L"fforce.exe.original") && install(game, p).ok && uninstall(game, p).ok && snapshot(game) == gog);
+
     // The player installed the mouse fix by hand: it stays after the removal.
     write(root + L"d3d8.dll", "d3d8");
     write(exe, fixed);

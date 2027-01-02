@@ -11,9 +11,9 @@ int wmain(int argc, wchar_t** argv) {
     const auto info = readFile(argv[3]);
     const Payload p = readPayload(std::string(info.begin(), info.end()), readFile(argv[2]));
     const std::string before = sha256File(game + L"\\fforce.exe");
-    const bool ready = inspect(game, p) == State::Ready && exeOf(game, p) == Exe::Original;
+    const bool ready = inspect(game, p) == State::Ready && exeOf(game, p) != Exe::Other;
     const Result in = install(game, p);
-    const bool installed = in.ok && inspect(game, p) == State::Installed && exeOf(game, p) == Exe::Original;
+    const bool installed = in.ok && inspect(game, p) == State::Installed && sha256File(game + L"\\fforce.exe") == before;
     const Result out = uninstall(game, p);
     const bool removed = out.ok && inspect(game, p) == State::Ready && sha256File(game + L"\\fforce.exe") == before &&
         GetFileAttributesW((game + L"\\Data\\Lang\\Chinese").c_str()) == INVALID_FILE_ATTRIBUTES && GetFileAttributesW((game + L"\\dinput.dll").c_str()) == INVALID_FILE_ATTRIBUTES;

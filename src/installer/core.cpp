@@ -161,7 +161,7 @@ wstring redraw(const wstring& root, const Payload& payload) {
         auto picture = readFile(root + f.path + kNew);
         for (size_t i = 0; i < picture.size() && i < old.size(); ++i) picture[i] ^= old[i];
         if (old.empty() || sha256(picture.data(), picture.size()) != f.sha256)
-            return L"Data\\" + open + L" 不是已知的版本，请先在 Steam 里验证游戏文件的完整性";
+            return L"Data\\" + open + L" 不是已知的版本，请先在 Steam 或 GOG Galaxy 里验证游戏文件";
         if (!writeAll(root + f.path + kNew, picture.data(), picture.size())) return reason(L"无法写入 " + f.path);
     }
     return {};
@@ -363,7 +363,7 @@ State inspect(const wstring& game, const Payload& payload, wstring* file) {
 wstring describe(State state, const wstring& file) {
     switch (state) {
     case State::NoGame: return L"这个目录里没有《自由力量》，请选择游戏安装目录";
-    case State::WrongExe: return L"fforce.exe 不是已知的版本，请先在 Steam 里验证游戏文件的完整性";
+    case State::WrongExe: return L"fforce.exe 不是已知的版本，请先在 Steam 或 GOG Galaxy 里验证游戏文件";
     case State::Ready: return L"可以安装";
     case State::Installed: return L"已安装这个版本";
     case State::Incomplete: return L"有文件缺失或被还原，点“修复”补上";
@@ -467,7 +467,7 @@ Result install(const wstring& game, const Payload& payload) {
         DeleteFileW((root + e.path).c_str());
         dropFolders(game, e.path);
     }
-    return {true, L"汉化已安装，请从 Steam 启动游戏"};
+    return {true, L"汉化已安装，可以启动游戏了"};
 }
 
 Result uninstall(const wstring& game, const Payload& payload) {
@@ -533,6 +533,8 @@ wstring findGame() {
         const wstring game = p + L"\\steamapps\\common\\Freedom Force";
         if (exists(game + L"\\" + kExe)) return game;
     }
+    const wstring gog = registry(HKEY_LOCAL_MACHINE, L"SOFTWARE\\GOG.com\\Games\\1445250806", L"path");
+    if (!gog.empty() && exists(gog + L"\\" + kExe)) return gog;
     return {};
 }
 
